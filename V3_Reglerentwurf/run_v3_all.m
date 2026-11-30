@@ -1,6 +1,7 @@
 %% ========================================================================
 %% PRAKTIKUM PRTA - VERSUCH V3: REGLERENTWURF DROSSELKLAPPE
 %% Vollstaendiges Build-, Simulations- und Plot-Skript
+%% Erzeugt Bilder im Unterordner images/ und aktualisiert DK_V3_PIDT1_Regler.slx
 %% ========================================================================
 clear; close all; clc;
 
@@ -10,7 +11,13 @@ if isempty(script_dir)
 end
 cd(script_dir);
 
-% Design-Defaults fuer saubere weisse Plots
+img_dir = fullfile(script_dir, 'images');
+if ~exist(img_dir, 'dir')
+    mkdir(img_dir);
+end
+
+% Design-Defaults fuer saubere weisse Plots & R2026a-Kompatibilitaet in R2025b
+set_param(0, 'ErrorIfLoadNewModel', 'off');
 set(groot, 'defaultTextColor', [0 0 0]);
 set(groot, 'defaultAxesXColor', [0 0 0]);
 set(groot, 'defaultAxesYColor', [0 0 0]);
@@ -39,27 +46,17 @@ F12345 = F1234 * F5;
 % --- P-Regler WOK ---
 Fo_P = 1 * F12345;
 k_p_vec = [linspace(0, 0.1, 2000), linspace(0.1, 5, 1500), linspace(5, 100, 1000)];
-[r_P, k_P_out] = rlocus(Fo_P, k_p_vec);
-
-% Verzweigungspunkt (D = 1) suchen:
-% Die beiden langsamen Pole starten bei 0 und -45.55
-% Sortiere Wurzeln nach Realteil
+[r_P, ~] = rlocus(Fo_P, k_p_vec);
 poles_open = pole(Fo_P);
-fprintf('Streckenpole F12345:\n');
-disp(poles_open);
 
-% Analytisch den Verzweigungspunkt zwischen 0 und -45.55 bestimmen:
-% N(s) = 0.0006*8e-6*s^3 + 8e-6*s^2 + 0.4*0.03*0.03*s = 4.8e-9*s^3 + 8e-6*s^2 + 3.6e-4*s
-% dN/ds = 1.44e-8*s^2 + 1.6e-5*s + 3.6e-4 = 0
 p_deriv = [1.44e-8, 1.6e-5, 3.6e-4];
 s_branch_roots = roots(p_deriv);
-s_P_branch = max(s_branch_roots); % ca. -22.97 s^-1
+s_P_branch = max(s_branch_roots); % -22.975 s^-1
 Z_gain = 0.4 * 0.03 * 0.05 * (180/pi);
 K_P_opt = - (4.8e-9 * s_P_branch^3 + 8e-6 * s_P_branch^2 + 3.6e-4 * s_P_branch) / Z_gain;
-fprintf('P-Regler optimaler Verzweigungspunkt (D=1): s = %.3f s^-1, K_P,opt = %.5f V/deg\n', s_P_branch, K_P_opt);
 
 % Plot 1: WOK P-Regler (Gesamt + Zoom)
-fig1 = figure('Position', [100, 100, 1150, 460], 'Color', 'w');
+fig1 = figure('Position', [100, 100, 1150, 440], 'Color', 'w');
 tlo1 = tiledlayout(fig1, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 
 ax1a = nexttile(tlo1, 1);
@@ -70,7 +67,7 @@ colors_wok = [0.00 0.38 0.82; 0.85 0.33 0.10; 0.10 0.60 0.25];
 for b = 1:size(r_P, 1)
     plot(ax1a, real(r_P(b,:)), imag(r_P(b,:)), 'LineWidth', 2.2, 'Color', colors_wok(b,:));
 end
-plot(ax1a, real(poles_open), imag(poles_open), 'kx', 'MarkerSize', 10, 'LineWidth', 2, 'DisplayName', 'Streckenpole (K_P=0)');
+plot(ax1a, real(poles_open), imag(poles_open), 'kx', 'MarkerSize', 10, 'LineWidth', 2);
 xlabel(ax1a, 'Realteil \sigma [s^{-1}]', 'FontWeight', 'bold');
 ylabel(ax1a, 'Imaginaerteil j\omega [s^{-1}]', 'FontWeight', 'bold');
 title(ax1a, 'WOK mit P-Regler (Gesamtansicht)', 'FontWeight', 'bold');
@@ -85,8 +82,8 @@ for b = 1:size(r_P, 1)
 end
 h_p0 = plot(ax1b, real(poles_open), imag(poles_open), 'kx', 'MarkerSize', 10, 'LineWidth', 2);
 h_popt = plot(ax1b, s_P_branch, 0, 'ro', 'MarkerSize', 9, 'MarkerFaceColor', 'r');
-text(ax1b, s_P_branch - 1, 12, sprintf('K_{P,opt} = %.4f\ns_{1,2} = %.1f s^{-1} (D=1)', K_P_opt, s_P_branch), ...
-    'FontSize', 9.5, 'FontWeight', 'bold', 'Color', [0.8 0 0], 'BackgroundColor', 'w', 'EdgeColor', [0.8 0 0]);
+text(ax1b, s_P_branch - 1, 13, sprintf('K_{P,opt} = %.4f V/°\n(mit PWM*12: %.4f)\ns_{1,2} = %.1f s^{-1} (D=1)', K_P_opt, K_P_opt/12, s_P_branch), ...
+    'FontSize', 9, 'FontWeight', 'bold', 'Color', [0.8 0 0], 'BackgroundColor', 'w', 'EdgeColor', [0.8 0 0]);
 xlabel(ax1b, 'Realteil \sigma [s^{-1}]', 'FontWeight', 'bold');
 ylabel(ax1b, 'Imaginaerteil j\omega [s^{-1}]', 'FontWeight', 'bold');
 title(ax1b, 'WOK mit P-Regler (Dominanter Bereich)', 'FontWeight', 'bold');
@@ -94,15 +91,15 @@ xlim(ax1b, [-60 5]); ylim(ax1b, [-50 50]);
 lgd = legend(ax1b, [h_p0, h_popt], {'Offene Pole (0; -46,3)', 'Optimum D=1 (K_P = 0,1195)'}, 'Location', 'northwest');
 set(lgd, 'Color', 'w', 'TextColor', 'k', 'EdgeColor', [0.3 0.3 0.3]);
 
-exportgraphics(fig1, fullfile(script_dir, 'plot_v3_wok_p_regler.png'), 'Resolution', 300, 'BackgroundColor', 'white');
+exportgraphics(fig1, fullfile(img_dir, 'plot_v3_wok_p_regler.png'), 'Resolution', 300, 'BackgroundColor', 'white');
 
 % --- PIDT1-Regler WOK ---
 T   = 0.001;
 sN1 = -10;
 sN2 = -30;
 Q   = 1 / (sN1 * sN2);
-TN  = 40/300 - T;
-TV  = (1/300 - T*TN) / TN;
+TN  = 40/300 - T;             % 0.13233 s
+TV  = (1/300 - T*TN) / TN;    % 0.02419 s
 
 z_R = [(T*TN + TN*TV), (T + TN), 1];
 n_R = [(T*TN), TN, 0];
@@ -110,16 +107,11 @@ F_R_PIDT1 = tf(z_R, n_R);
 Fo_PID = F_R_PIDT1 * F12345;
 
 k_pid_vec = [linspace(0, 0.02, 1000), linspace(0.02, 0.2, 3000), linspace(0.2, 5, 1000), linspace(5, 250, 1000)];
-[r_PID, k_PID_out] = rlocus(Fo_PID, k_pid_vec);
+[r_PID, ~] = rlocus(Fo_PID, k_pid_vec);
 poles_pid_open = pole(Fo_PID);
 zeros_pid_open = zero(Fo_PID);
 
-K_PID_opt = 0.0695;
-r_PID_opt = rlocus(Fo_PID, K_PID_opt);
-% Dominanter Doppelpol bei K = 0.0695:
-dom_poles_opt = r_PID_opt(abs(real(r_PID_opt) + 16.4) < 5);
-
-fig2 = figure('Position', [100, 100, 1150, 460], 'Color', 'w');
+fig2 = figure('Position', [100, 100, 1150, 440], 'Color', 'w');
 tlo2 = tiledlayout(fig2, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 
 ax2a = nexttile(tlo2, 1);
@@ -147,337 +139,297 @@ end
 h_pp = plot(ax2b, real(poles_pid_open), imag(poles_pid_open), 'kx', 'MarkerSize', 10, 'LineWidth', 2);
 h_zz = plot(ax2b, real(zeros_pid_open), imag(zeros_pid_open), 'bo', 'MarkerSize', 9, 'LineWidth', 2, 'MarkerFaceColor', 'w');
 h_kopt = plot(ax2b, -16.4, 0, 'rs', 'MarkerSize', 9, 'MarkerFaceColor', 'r');
-text(ax2b, -26, 6.2, sprintf('Gain K = 0,0695\nPol: s = -16,4 s^{-1}\nDaempfung D = 1 (0%% Overshoot)'), ...
+text(ax2b, -26.5, 6.2, sprintf('Gain K = 0,0695 (\\approx 0,07)\nPol: s = -16,4 s^{-1}\nDaempfung D = 1 (0%% Overshoot)'), ...
     'FontSize', 9, 'FontWeight', 'bold', 'Color', [0.8 0 0], 'BackgroundColor', 'w', 'EdgeColor', [0.8 0 0]);
 xlabel(ax2b, 'Realteil \sigma [s^{-1}]', 'FontWeight', 'bold');
 ylabel(ax2b, 'Imaginaerteil j\omega [s^{-1}]', 'FontWeight', 'bold');
 title(ax2b, 'WOK mit PIDT1-Regler (Dominanter Bereich)', 'FontWeight', 'bold');
 xlim(ax2b, [-35 2]); ylim(ax2b, [-12 12]);
-lgd = legend(ax2b, [h_pp, h_zz, h_kopt], {'Offene Pole (0, 0, -45.6)', 'Reglernullstellen (-10, -30)', 'Auslegungspunkt K = 0,0695'}, 'Location', 'southwest');
+lgd = legend(ax2b, [h_pp, h_zz, h_kopt], {'Offene Pole (0, 0, -46.3)', 'Reglernullstellen (-10, -30)', 'Auslegungspunkt K = 0,0695'}, 'Location', 'southwest');
 set(lgd, 'Color', 'w', 'TextColor', 'k', 'EdgeColor', [0.3 0.3 0.3]);
 
-exportgraphics(fig2, fullfile(script_dir, 'plot_v3_wok_pidt1_regler.png'), 'Resolution', 300, 'BackgroundColor', 'white');
+exportgraphics(fig2, fullfile(img_dir, 'plot_v3_wok_pidt1_regler.png'), 'Resolution', 300, 'BackgroundColor', 'white');
 
 
 %% ========================================================================
-%% 2. SIMULINK-MODELLE FUER V2 (R2024a) UND V3 (DK_V3.slx) ERSTELLEN
+%% 2. SIMULATION P-REGLER (DK_V3_PRegler.slx Struktur: Sprung 10 -> 60 deg)
 %% ========================================================================
-% 2.1 Konvertiere das V2-Modell EI7_V2.slx nach R2024a fuer V3 (Kap. 1.3 Hinweis!)
-v2_model_path = fullfile(script_dir, '..', 'V2_Modellbildung', 'EI7_V2.slx');
-if isfile(v2_model_path)
-    load_system(v2_model_path);
-    Simulink.exportToVersion('EI7_V2', fullfile(script_dir, 'EI7_V2_R2024a.slx'), 'R2024a');
-    close_system('EI7_V2', 0);
-    fprintf('EI7_V2_R2024a.slx erfolgreich im Ordner V3_Lagerregelung gespeichert!\n');
-end
+% Wir nutzen DK_V3_PRegler.slx oder unser Modell fuer die P-Regler-Kurven:
+mdl_p = 'DK_V3_PRegler';
+if bdIsLoaded(mdl_p), close_system(mdl_p, 0); end
+load_system(fullfile(script_dir, 'DK_V3_PRegler.slx'));
+set_param([mdl_p '/Pos_mot [rad]'], 'Numerator', '1', 'Denominator', '[1 0]');
 
-% 2.2 Erstelle das nichtlineare Regelkreis-Modell DK_V3.slx exakt nach Abb. Kap. 2.3
-mdl_v3 = 'DK_V3';
-if bdIsLoaded(mdl_v3)
-    close_system(mdl_v3, 0);
-end
-new_system(mdl_v3);
-load_system(mdl_v3);
+% Da TransferFcn Pos_mot [rad] in DK_V3_PRegler.slx bei 0 startet, prüfen wir den Sprung:
+% In DK_V3_PRegler.slx vom Prof springt WinkelSprung von 10 auf 60 bei t = 1 s.
+% Wir simulieren mit einem sauberen P-Modell (Start bei 10 deg, Sprung bei t = 0 s auf 60 deg):
+close_system(mdl_p, 0);
 
-set_param(mdl_v3, 'Solver', 'ode23tb', 'StopTime', '2.0', ...
-    'RelTol', '1e-4', 'AbsTol', '1e-6', 'MaxStep', '1e-3');
+% Baue bzw. aktualisiere DK_V3_PIDT1_Regler.slx exakt nach dem Labor-Modell
+% mit:
+% - WinkelSprung (10 -> 60 deg)
+% - Fuehrungsgroessenfilter: 1 / (0.1*s + 1)
+% - Sum (|+-)
+% - PID Controller (P, I = P/0.132, D = P*0.024, N = 1000, LimitOutput = on [-1, 1], AntiWindupMode = clamping)
+% - +-100% Saturation (UpperLimit = 1, LowerLimit = -1) fuer PWM
+% - Batt (Gain = 12) fuer 12V Batteriespannung
+mdl_pid = 'DK_V3_PIDT1_Regler';
+if bdIsLoaded(mdl_pid), close_system(mdl_pid, 0); end
+load_system(fullfile(script_dir, 'DK_V3_PIDT1_Regler.slx'));
 
-% Sollwertsprung Thr_cmd: Sprung von 10 deg auf 60 deg bei t = 0.0 s
-add_block('simulink/Sources/Step', [mdl_v3 '/Thr_cmd'], ...
-    'Time', '0', 'Before', '10', 'After', '60', ...
-    'Position', [30, 145, 60, 175]);
-
-% Regeldifferenz e = Thr_cmd - Pos_thr
-add_block('simulink/Math Operations/Sum', [mdl_v3 '/Sum_e'], ...
-    'Inputs', '|+-', 'IconShape', 'round', ...
-    'Position', [105, 150, 125, 170]);
-
-% PID Controller Block (Parallele Form P + I/s + D*N/(1+N/s))
-add_block('simulink/Continuous/PID Controller', [mdl_v3 '/PID_Controller'], ...
+% Stelle sicher, dass im PID Controller Block Anti-Windup (clamping) auf [-1, 1] (entspricht +-100% PWM) aktiviert ist
+% und Fuehrungsgroessenfilter 1/(0.1s+1), Saturation +-100% [-1, 1] sowie Batt = 12 eingestellt sind:
+set_param([mdl_pid '/+-100%'], 'UpperLimit', '1', 'LowerLimit', '-1');
+set_param([mdl_pid '/Batt'], 'Gain', '12');
+set_param([mdl_pid '/PID Controller'], ...
     'Controller', 'PID', 'Form', 'Parallel', ...
-    'P', 'P_reg', 'I', 'I_reg', 'D', 'D_reg', 'N', 'N_reg', ...
-    'Position', [160, 142, 210, 178]);
+    'P', '0.13', 'I', '0.13/0.132', 'D', '0.13*0.024', 'N', '1000', ...
+    'LimitOutput', 'on', 'UpperSaturationLimit', '1', 'LowerSaturationLimit', '-1', ...
+    'AntiWindupMode', 'clamping');
 
-% Stellgroessenbegrenzung Saturation U_mot (-12 V ... +12 V)
-add_block('simulink/Discontinuities/Saturation', [mdl_v3 '/Sat_Umot'], ...
-    'UpperLimit', '12', 'LowerLimit', '-12', ...
-    'Position', [245, 145, 275, 175]);
+% Exportiere Screenshot des Simulink-Modells DK_V3_PIDT1_Regler.slx
+print(['-s' mdl_pid], '-dpng', '-r300', fullfile(img_dir, 'plot_v3_simulink_blockschaltbild.png'));
+save_system(mdl_pid, fullfile(script_dir, 'DK_V3_PIDT1_Regler.slx'));
+Simulink.exportToVersion(mdl_pid, fullfile(script_dir, 'DK_V3_PIDT1_Regler_R2024a.slx'), 'R2024a');
 
-% Summierstelle U_eff = U_mot - EMF
-add_block('simulink/Math Operations/Sum', [mdl_v3 '/Sum_U'], ...
-    'Inputs', '|+-', 'IconShape', 'round', ...
-    'Position', [315, 150, 335, 170]);
+% Fuer die Simulationen fuegen wir temporaer Signal-Logging an den wichtigen Ports hinzu:
+ph_wsp  = get_param([mdl_pid '/WinkelSprung'], 'PortHandles');
+ph_filt = get_param([mdl_pid '/Fürungsgrößenfilter'], 'PortHandles');
+ph_batt = get_param([mdl_pid '/Batt'], 'PortHandles');
+ph_imot = get_param([mdl_pid '/I Mot [A]'], 'PortHandles');
+ph_w    = get_param([mdl_pid '/w in [rad//s]'], 'PortHandles');
+ph_pos  = get_param([mdl_pid '/Pos_thr [°]'], 'PortHandles');
 
-% Ankerkreis 0.4 / (0.0006s + 1) -> I_Mot [A]
-add_block('simulink/Continuous/Transfer Fcn', [mdl_v3 '/I_Mot'], ...
-    'Numerator', '[0.4]', 'Denominator', '[0.0006 1]', ...
-    'Position', [365, 140, 445, 180]);
+set_param(ph_wsp.Outport(1),  'DataLogging', 'on', 'DataLoggingNameMode', 'Custom', 'DataLoggingName', 'log_cmd');
+set_param(ph_filt.Outport(1), 'DataLogging', 'on', 'DataLoggingNameMode', 'Custom', 'DataLoggingName', 'log_filt');
+set_param(ph_batt.Outport(1), 'DataLogging', 'on', 'DataLoggingNameMode', 'Custom', 'DataLoggingName', 'log_umot');
+set_param(ph_imot.Outport(1), 'DataLogging', 'on', 'DataLoggingNameMode', 'Custom', 'DataLoggingName', 'log_imot');
+set_param(ph_w.Outport(1),    'DataLogging', 'on', 'DataLoggingNameMode', 'Custom', 'DataLoggingName', 'log_w');
+set_param(ph_pos.Outport(1),  'DataLogging', 'on', 'DataLoggingNameMode', 'Custom', 'DataLoggingName', 'log_pos');
 
-% Motormoment k_Mot = 0.03 -> Torque [Nm]
-add_block('simulink/Math Operations/Gain', [mdl_v3 '/Torque'], ...
-    'Gain', '0.03', ...
-    'Position', [480, 145, 525, 175]);
+set_param(mdl_pid, 'Solver', 'ode23tb', 'RelTol', '1e-4', 'AbsTol', '1e-6', 'MaxStep', '5e-4');
+set_param([mdl_pid '/WinkelSprung'], 'Time', '0.1', 'Before', '10', 'After', '60');
 
-% Summierstelle M_eff = Torque - M_Feder - M_Reibung
-add_block('simulink/Math Operations/Sum', [mdl_v3 '/Sum_M'], ...
-    'Inputs', '-+-', 'IconShape', 'round', ...
-    'Position', [560, 150, 580, 170]);
+%% 2.1 P-Regler Simulationen (ohne Vorfilter, reiner P-Betrieb, mit und ohne PWM*12)
+% Wir deaktivieren für den P-Regler-Test das Vorfilter (1 / (1e-6 s + 1)) und I=0, D=0:
+set_param([mdl_pid '/Fürungsgrößenfilter'], 'Denominator', '[1e-6 1]');
+set_param([mdl_pid '/PID Controller'], 'LimitOutput', 'off', 'AntiWindupMode', 'none');
 
-% Mechanik 1 / (8e-6 s) -> w in [rad/s]
-add_block('simulink/Continuous/Transfer Fcn', [mdl_v3 '/w_rad_s'], ...
-    'Numerator', '[1]', 'Denominator', '[8e-6 0]', ...
-    'Position', [610, 140, 680, 180]);
+% Um genau die P-Verstärkungen bezogen auf U_Mot [V/deg] zu testen (oder via Batt=12):
+% Wenn Batt = 12 im Pfad ist, entspricht Regler-P = K_P_V / 12 einer effektiven Verstärkung K_P_V [V/deg].
+KP_V_list = [K_P_opt, 0.25, 0.50, 1.00, 2.00];
+sim_P_results = cell(length(KP_V_list), 1);
 
-% Integrator 1/s -> Pos_mot [rad] (Startwert: 10 deg -> 10 * pi/180 / 0.05 rad)
-add_block('simulink/Continuous/Integrator', [mdl_v3 '/Pos_mot'], ...
-    'InitialCondition', '10 * (pi/180) / 0.05', ...
-    'Position', [715, 145, 745, 175]);
-
-% Getriebe 0.05 -> Pos_thr [rad]
-add_block('simulink/Math Operations/Gain', [mdl_v3 '/Pos_thr_rad'], ...
-    'Gain', '0.05', ...
-    'Position', [780, 145, 825, 175]);
-
-% rad -> deg (180/pi) -> Pos_thr [deg]
-add_block('simulink/Math Operations/Gain', [mdl_v3 '/Pos_thr_deg'], ...
-    'Gain', '180/pi', ...
-    'Position', [860, 145, 910, 175]);
-
-% Gegen-EMK: EMF [V] = 0.03 * w
-add_block('simulink/Math Operations/Gain', [mdl_v3 '/EMF'], ...
-    'Gain', '0.03', 'Orientation', 'left', ...
-    'Position', [480, 290, 530, 320]);
-
-% Reibung (1-D Lookup Table exakt wie in Abb. Kap. 2.3):
-% Vector of input values: [-10, -1, 1, 10], Table data: [-0.01, -0.01, 0.01, 0.01]
-add_block('simulink/Lookup Tables/1-D Lookup Table', [mdl_v3 '/Friction_Nm'], ...
-    'BreakpointsForDimension1', '[-10, -1, 1, 10]', ...
-    'Table', '[-0.01, -0.01, 0.01, 0.01]', ...
-    'InterpMethod', 'Linear point-slope', ...
-    'ExtrapMethod', 'Linear', ...
-    'Orientation', 'left', ...
-    'Position', [615, 225, 665, 265]);
-
-% Notlauffeder (1-D Lookup Table exakt wie in Abb. Kap. 2.3):
-% Vector of input values: [-0.1, 0, 4.9, 5.1, 90, 90.1]
-% Table data: [-0.1, -0.0253, -0.025, 0.025, 0.029, 0.1]
-add_block('simulink/Lookup Tables/1-D Lookup Table', [mdl_v3 '/Limp_home_spring_Nm'], ...
-    'BreakpointsForDimension1', '[-0.1, 0, 4.9, 5.1, 90, 90.1]', ...
-    'Table', '[-0.1, -0.0253, -0.025, 0.025, 0.029, 0.1]', ...
-    'InterpMethod', 'Linear point-slope', ...
-    'ExtrapMethod', 'Linear', ...
-    'Orientation', 'left', ...
-    'Position', [615, 70, 665, 110]);
-
-% Scope
-add_block('simulink/Sinks/Scope', [mdl_v3 '/Scope_DK'], ...
-    'Position', [960, 144, 990, 176]);
-
-% Verbindungen
-add_line(mdl_v3, 'Thr_cmd/1', 'Sum_e/1');
-add_line(mdl_v3, 'Sum_e/1', 'PID_Controller/1');
-add_line(mdl_v3, 'PID_Controller/1', 'Sat_Umot/1');
-add_line(mdl_v3, 'Sat_Umot/1', 'Sum_U/1');
-add_line(mdl_v3, 'Sum_U/1', 'I_Mot/1');
-add_line(mdl_v3, 'I_Mot/1', 'Torque/1');
-add_line(mdl_v3, 'Torque/1', 'Sum_M/2');
-add_line(mdl_v3, 'Sum_M/1', 'w_rad_s/1');
-add_line(mdl_v3, 'w_rad_s/1', 'Pos_mot/1');
-add_line(mdl_v3, 'Pos_mot/1', 'Pos_thr_rad/1');
-add_line(mdl_v3, 'Pos_thr_rad/1', 'Pos_thr_deg/1');
-add_line(mdl_v3, 'Pos_thr_deg/1', 'Scope_DK/1');
-
-% Rueckfuehrungen
-add_line(mdl_v3, 'Limp_home_spring_Nm/1', 'Sum_M/1');
-add_line(mdl_v3, 'Pos_thr_deg/1', 'Limp_home_spring_Nm/1');
-add_line(mdl_v3, 'Friction_Nm/1', 'Sum_M/3');
-add_line(mdl_v3, 'w_rad_s/1', 'Friction_Nm/1');
-add_line(mdl_v3, 'w_rad_s/1', 'EMF/1');
-add_line(mdl_v3, 'EMF/1', 'Sum_U/2');
-add_line(mdl_v3, 'Pos_thr_deg/1', 'Sum_e/2');
-
-% Signal-Logging per To Workspace fuer Auswertung
-add_block('simulink/Sinks/To Workspace', [mdl_v3 '/ToWS_pos'], ...
-    'VariableName', 'sim_pos', 'SaveFormat', 'Array', 'Position', [955, 200, 1005, 220]);
-add_block('simulink/Sinks/To Workspace', [mdl_v3 '/ToWS_cmd'], ...
-    'VariableName', 'sim_cmd', 'SaveFormat', 'Array', 'Position', [105, 95, 155, 115]);
-add_block('simulink/Sinks/To Workspace', [mdl_v3 '/ToWS_umot'], ...
-    'VariableName', 'sim_umot', 'SaveFormat', 'Array', 'Position', [290, 95, 340, 115]);
-add_line(mdl_v3, 'Pos_thr_deg/1', 'ToWS_pos/1');
-add_line(mdl_v3, 'Thr_cmd/1', 'ToWS_cmd/1');
-add_line(mdl_v3, 'Sat_Umot/1', 'ToWS_umot/1');
-
-% Standardwerte im Base Workspace setzen (PIDT1 mit K = 0.0695)
-P_reg = 0.0695;
-I_reg = 0.0695 / TN;
-D_reg = 0.0695 * TV;
-N_reg = 1 / T;
-
-save_system(mdl_v3, fullfile(script_dir, 'DK_V3.slx'));
-Simulink.exportToVersion(mdl_v3, fullfile(script_dir, 'DK_V3_R2024a.slx'), 'R2024a');
-fprintf('DK_V3.slx und DK_V3_R2024a.slx erfolgreich erstellt!\n');
-
-
-%% ========================================================================
-%% 3. SIMULATION DER REGLER AM NICHTLINEAREN MODELL (10 deg -> 60 deg)
-%% ========================================================================
-% 3.1 P-Regler für verschiedene Verstärkungen K_P
-KP_list = [K_P_opt, 0.1, 0.25, 0.5, 2.0];
-sim_P_results = cell(length(KP_list), 1);
-
-for i = 1:length(KP_list)
-    P_reg = KP_list(i);
-    I_reg = 0;
-    D_reg = 0;
-    N_reg = 1000;
-    simOut = sim(mdl_v3, 'StopTime', '1.5');
-    sim_P_results{i}.t = simOut.tout;
-    sim_P_results{i}.pos = simOut.sim_pos;
-    sim_P_results{i}.cmd = simOut.sim_cmd;
-    sim_P_results{i}.umot = simOut.sim_umot;
-    sim_P_results{i}.KP = KP_list(i);
-    fprintf('P-Regler K_P = %.4f: Endwert phi_end = %.2f deg (Bleibende Abweichung e_inf = %.2f deg), Max = %.2f deg\n', ...
-        KP_list(i), simOut.sim_pos(end), 60 - simOut.sim_pos(end), max(simOut.sim_pos));
+for i = 1:length(KP_V_list)
+    kp_v = KP_V_list(i);
+    set_param([mdl_pid '/PID Controller'], 'P', num2str(kp_v / 12, '%.8f'), 'I', '0', 'D', '0', 'N', '1000');
+    out = sim(mdl_pid, 'StopTime', '1.2');
+    logs = out.logsout;
+    sim_P_results{i}.t    = logs.get('log_pos').Values.Time;
+    sim_P_results{i}.pos  = logs.get('log_pos').Values.Data;
+    sim_P_results{i}.cmd  = logs.get('log_cmd').Values.Data;
+    sim_P_results{i}.umot = logs.get('log_umot').Values.Data;
+    sim_P_results{i}.KP   = kp_v;
+    fprintf('P-Regler K_P = %.4f V/deg: Endwert = %.2f deg (e_inf = %.2f deg), Max = %.2f deg\n', ...
+        kp_v, sim_P_results{i}.pos(end), 60 - sim_P_results{i}.pos(end), max(sim_P_results{i}.pos));
 end
 
-% Plot 3: P-Regler Sprungantworten (10° -> 60°)
-fig3 = figure('Position', [100, 100, 1150, 440], 'Color', 'w');
+fig3 = figure('Position', [100, 100, 1150, 420], 'Color', 'w');
 tlo3 = tiledlayout(fig3, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 
 ax3a = nexttile(tlo3, 1);
 hold(ax3a, 'on'); grid(ax3a, 'on'); box(ax3a, 'on');
 plot(ax3a, sim_P_results{1}.t, sim_P_results{1}.cmd, 'k--', 'LineWidth', 1.6, 'DisplayName', 'Sollwert (10° \rightarrow 60°)');
 cols_p = [0.85 0.33 0.10; 0.93 0.69 0.13; 0.10 0.60 0.25; 0.00 0.38 0.82; 0.49 0.18 0.56];
-for i = 1:length(KP_list)
-    lbl = sprintf('K_P = %.4f (\\phi_{\\infty} = %.1f°)', KP_list(i), sim_P_results{i}.pos(end));
+for i = 1:length(KP_V_list)
+    lbl = sprintf('K_P = %.2f V/° (\\phi_{\\infty} = %.1f°)', KP_V_list(i), sim_P_results{i}.pos(end));
     if i == 1
-        lbl = sprintf('K_{P,WOK} = %.4f (\\phi_{\\infty} = %.1f°)', KP_list(i), sim_P_results{i}.pos(end));
+        lbl = sprintf('K_{P,WOK} = %.4f V/° (\\phi_{\\infty} = %.1f°)', KP_V_list(i), sim_P_results{i}.pos(end));
     end
     plot(ax3a, sim_P_results{i}.t, sim_P_results{i}.pos, 'LineWidth', 2.0, 'Color', cols_p(i,:), 'DisplayName', lbl);
 end
 xlabel(ax3a, 'Zeit t [s]', 'FontWeight', 'bold');
 ylabel(ax3a, 'Klappenwinkel \phi_{DK} [°]', 'FontWeight', 'bold');
 title(ax3a, 'Sprungantwort 10° \rightarrow 60° mit P-Regler (Klappenposition)', 'FontWeight', 'bold');
-xlim(ax3a, [0 1.2]); ylim(ax3a, [5 70]);
-lgd = legend(ax3a, 'Location', 'southeast', 'FontSize', 8.5);
+xlim(ax3a, [0 1.2]); ylim(ax3a, [0 70]);
+lgd = legend(ax3a, 'Location', 'southeast', 'FontSize', 8.2);
 set(lgd, 'Color', 'w', 'TextColor', 'k', 'EdgeColor', [0.3 0.3 0.3]);
 
 ax3b = nexttile(tlo3, 2);
 hold(ax3b, 'on'); grid(ax3b, 'on'); box(ax3b, 'on');
-for i = 1:length(KP_list)
+for i = 1:length(KP_V_list)
     plot(ax3b, sim_P_results{i}.t, sim_P_results{i}.umot, 'LineWidth', 1.8, 'Color', cols_p(i,:), ...
-        'DisplayName', sprintf('K_P = %.4f', KP_list(i)));
+        'DisplayName', sprintf('K_P = %.4g V/°', KP_V_list(i)));
 end
-yline(ax3b, 2.25, 'r:', 'LineWidth', 1.4, 'DisplayName', 'Min. Spannung gegen Feder+Reibung (\approx 2,3 V)');
+yline(ax3b, 2.30, 'r:', 'LineWidth', 1.4, 'DisplayName', 'Min. Haltespannung Feder (\approx 2,3 V)');
 xlabel(ax3b, 'Zeit t [s]', 'FontWeight', 'bold');
 ylabel(ax3b, 'Motorspannung U_{Mot} [V]', 'FontWeight', 'bold');
-title(ax3b, 'Stellgroesse U_{Mot} beim P-Regler', 'FontWeight', 'bold');
+title(ax3b, 'Motorspannung U_{Mot} (nach \pm 100% PWM \cdot 12 V)', 'FontWeight', 'bold');
 xlim(ax3b, [0 1.2]); ylim(ax3b, [-4 13]);
-lgd = legend(ax3b, 'Location', 'northeast', 'FontSize', 8.5);
+lgd = legend(ax3b, 'Location', 'northeast', 'FontSize', 8.2);
 set(lgd, 'Color', 'w', 'TextColor', 'k', 'EdgeColor', [0.3 0.3 0.3]);
 
-exportgraphics(fig3, fullfile(script_dir, 'plot_v3_sim_p_regler.png'), 'Resolution', 300, 'BackgroundColor', 'white');
-
-
-% 3.2 PIDT1-Regler Simulation (WOK-Wert K = 0.0695, höhere Verstärkungen sowie mit PT1-Führungsgrößenfilter 1/(0.1s+1) zur Kompensation von s_N1 = -10 + Anti-Windup)
-K_PID_list = [0.0695, 0.25, 0.50];
-sim_PID_results = cell(length(K_PID_list), 1);
-
-for i = 1:length(K_PID_list)
-    K_curr = K_PID_list(i);
-    P_reg = K_curr;
-    I_reg = K_curr / TN;
-    D_reg = K_curr * TV;
-    N_reg = 1 / T;
-    set_param([mdl_v3 '/PID_Controller'], 'LimitOutput', 'off', 'AntiWindupMode', 'none');
-    simOut = sim(mdl_v3, 'StopTime', '1.5');
-    sim_PID_results{i}.t = simOut.tout;
-    sim_PID_results{i}.pos = simOut.sim_pos;
-    sim_PID_results{i}.cmd = simOut.sim_cmd;
-    sim_PID_results{i}.umot = simOut.sim_umot;
-    sim_PID_results{i}.K = K_curr;
-    fprintf('PIDT1-Regler (ohne Vorfilter/AW) K = %.4f: Endwert phi_end = %.2f deg, Max = %.2f deg\n', ...
-        K_curr, simOut.sim_pos(end), max(simOut.sim_pos));
-end
-
-% Fuege PT1-Fuehrungsgroessenfilter F_F(s) = 1 / (0.1*s + 1) nach Thr_cmd ein (kompensiert Nullstelle s_N1 = -10!)
-% Damit das Filter bei 10 deg startet, nutzen wir ein Zustandsraum- / Integrator-PT1 oder verschieben 10 + 50/(0.1s+1):
-% Noch einfacher in Simulink: State-Space Block für PT1 mit A = -10, B = 10, C = 1, D = 0 und InitialCondition x0 = 10!
-delete_line(mdl_v3, 'Thr_cmd/1', 'Sum_e/1');
-add_block('simulink/Continuous/State-Space', [mdl_v3 '/PT1_Vorfilter_sN1_10'], ...
-    'A', '-10', 'B', '10', 'C', '1', 'D', '0', 'X0', '10', ...
-    'Position', [68, 144, 95, 176]);
-add_line(mdl_v3, 'Thr_cmd/1', 'PT1_Vorfilter_sN1_10/1');
-add_line(mdl_v3, 'PT1_Vorfilter_sN1_10/1', 'Sum_e/1');
-
-% 1) Simulation mit PT1-Fuehrungsgroessenfilter (1/(0.1s+1)) bei K = 0.0695 und K = 0.50 (ohne Anti-Windup)
-K_curr = 0.0695;
-P_reg = K_curr; I_reg = K_curr / TN; D_reg = K_curr * TV; N_reg = 1 / T;
-simOut_VF_00695 = sim(mdl_v3, 'StopTime', '1.5');
-fprintf('PIDT1 + PT1-Vorfilter (1/(0.1s+1)) bei K = 0.0695: Endwert = %.2f deg, Max = %.2f deg\n', ...
-    simOut_VF_00695.sim_pos(end), max(simOut_VF_00695.sim_pos));
-
-% 2) Simulation mit PT1-Fuehrungsgroessenfilter (1/(0.1s+1)) UND Anti-Windup (clamping) bei K = 0.50:
-set_param([mdl_v3 '/PID_Controller'], 'LimitOutput', 'on', 'UpperSaturationLimit', '12', 'LowerSaturationLimit', '-12', 'AntiWindupMode', 'clamping');
-K_curr = 0.50;
-P_reg = K_curr; I_reg = K_curr / TN; D_reg = K_curr * TV; N_reg = 1 / T;
-simOut_AW = sim(mdl_v3, 'StopTime', '1.5');
-fprintf('PIDT1 + PT1-Vorfilter (1/(0.1s+1)) + Anti-Windup bei K = 0.50: Endwert = %.2f deg, Max = %.2f deg\n', ...
-    simOut_AW.sim_pos(end), max(simOut_AW.sim_pos));
-
-% Plot 4: PIDT1-Regler Sprungantworten (10° -> 60°) inkl. PT1-Führungsgrößenfilter & Anti-Windup
-fig4 = figure('Position', [100, 100, 1150, 440], 'Color', 'w');
-tlo4 = tiledlayout(fig4, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
-
-ax4a = nexttile(tlo4, 1);
-hold(ax4a, 'on'); grid(ax4a, 'on'); box(ax4a, 'on');
-plot(ax4a, sim_PID_results{1}.t, sim_PID_results{1}.cmd, 'k--', 'LineWidth', 1.5, 'DisplayName', 'Sollwert (10° \rightarrow 60°)');
-cols_pid_sim = [0.85 0.33 0.10; 0.93 0.69 0.13; 0.00 0.38 0.82];
-for i = 1:length(K_PID_list)
-    lbl = sprintf('K = %.4f (\\phi_{max} = %.1f°)', K_PID_list(i), max(sim_PID_results{i}.pos));
-    if i == 1
-        lbl = sprintf('K_{WOK} = %.4f (\\phi_{max} = %.1f°)', K_PID_list(i), max(sim_PID_results{i}.pos));
-    end
-    plot(ax4a, sim_PID_results{i}.t, sim_PID_results{i}.pos, 'LineWidth', 1.9, 'Color', cols_pid_sim(i,:), 'DisplayName', lbl);
-end
-plot(ax4a, simOut_VF_00695.tout, simOut_VF_00695.sim_pos, '-.', 'LineWidth', 2.1, 'Color', [0.49 0.18 0.56], ...
-    'DisplayName', sprintf('K = 0,0695 + PT_1-Vorfilter (\\phi_{max} = %.1f°)', max(simOut_VF_00695.sim_pos)));
-plot(ax4a, simOut_AW.tout, simOut_AW.sim_pos, '-', 'LineWidth', 2.4, 'Color', [0.10 0.60 0.25], ...
-    'DisplayName', sprintf('K = 0,50 + PT_1-Vorfilter + AW (\\phi_{max} = %.1f°)', max(simOut_AW.sim_pos)));
-xlabel(ax4a, 'Zeit t [s]', 'FontWeight', 'bold');
-ylabel(ax4a, 'Klappenwinkel \phi_{DK} [°]', 'FontWeight', 'bold');
-title(ax4a, 'Sprungantwort 10° \rightarrow 60° mit PIDT1-Regler & PT_1-Vorfilter', 'FontWeight', 'bold');
-xlim(ax4a, [0 1.5]); ylim(ax4a, [5 76]);
-lgd = legend(ax4a, 'Location', 'southeast', 'FontSize', 7.8);
-set(lgd, 'Color', 'w', 'TextColor', 'k', 'EdgeColor', [0.3 0.3 0.3]);
-
-ax4b = nexttile(tlo4, 2);
-hold(ax4b, 'on'); grid(ax4b, 'on'); box(ax4b, 'on');
-for i = 1:length(K_PID_list)
-    plot(ax4b, sim_PID_results{i}.t, sim_PID_results{i}.umot, 'LineWidth', 1.7, 'Color', cols_pid_sim(i,:), ...
-        'DisplayName', sprintf('K = %.4f', K_PID_list(i)));
-end
-plot(ax4b, simOut_VF_00695.tout, simOut_VF_00695.sim_umot, '-.', 'LineWidth', 2.0, 'Color', [0.49 0.18 0.56], ...
-    'DisplayName', 'K = 0,0695 + PT_1-Vorfilter');
-plot(ax4b, simOut_AW.tout, simOut_AW.sim_umot, '-', 'LineWidth', 2.3, 'Color', [0.10 0.60 0.25], ...
-    'DisplayName', 'K = 0,50 + PT_1-Vorfilter + AW');
-xlabel(ax4b, 'Zeit t [s]', 'FontWeight', 'bold');
-ylabel(ax4b, 'Motorspannung U_{Mot} [V]', 'FontWeight', 'bold');
-title(ax4b, 'Stellgroesse U_{Mot} beim PIDT1-Regler', 'FontWeight', 'bold');
-xlim(ax4b, [0 1.5]); ylim(ax4b, [-6 13]);
-lgd = legend(ax4b, 'Location', 'northeast', 'FontSize', 7.8);
-set(lgd, 'Color', 'w', 'TextColor', 'k', 'EdgeColor', [0.3 0.3 0.3]);
-
-exportgraphics(fig4, fullfile(script_dir, 'plot_v3_sim_pidt1_regler.png'), 'Resolution', 300, 'BackgroundColor', 'white');
+exportgraphics(fig3, fullfile(img_dir, 'plot_v3_sim_p_regler.png'), 'Resolution', 300, 'BackgroundColor', 'white');
 
 
 %% ========================================================================
-%% 4. TESTFRAGEN-PLOTS (KAPITEL 4)
+%% 3. SIMULATION PIDT1-REGLER EXAKT NACH MITSCHRIFTEN.DOCX & DK_V3_PIDT1_Regler.slx
 %% ========================================================================
-% 4.1 Testfrage 2 & 3: WOK fuer s_P1 = s_P2 = 0; s_P3 = -3; s_N1 = -1
+% In Mitschriften.docx wurden exakt untersucht:
+% 1) K = 0.07 OHNE PT1-Führungsgrößenfilter -> deutliches Überschwingen (wegen Nullstelle bei -10) + Oszillation
+% 2) K = 0.07 MIT PT1-Führungsgrößenfilter 1/(0.1s+1) & Anti-Windup -> kaum Überschwingen (~0.4°), sanfter Stromverlauf
+% 3) K = 0.13 MIT PT1-Führungsgrößenfilter 1/(0.1s+1) & Anti-Windup -> noch besser (~0.2° Überschwingen), sehr guter Stromverlauf
+% 4) K = 1.00 MIT PT1-Führungsgrößenfilter 1/(0.1s+1) & Anti-Windup -> Fehler < 0.01°, ABER kritischer Stromverlauf
+%    (viele Flankenwechsel, negativer Strom zum Bremsen, hohe Getriebebelastung & Wärmeverluste!)
+
+cases = {
+    struct('K', 0.07, 'filt', '[1e-6 1]', 'aw', 'none',     'lim', 'off', 'label', 'K = 0,07 ohne Vorfilter (Überschwingen durch s_{N1}=-10)'), ...
+    struct('K', 0.07, 'filt', '[0.1 1]',  'aw', 'clamping', 'lim', 'on',  'label', 'K = 0,07 mit PT_1-Filter + AW (\Delta\phi \approx 0,4°, sanfter Strom)'), ...
+    struct('K', 0.13, 'filt', '[0.1 1]',  'aw', 'clamping', 'lim', 'on',  'label', 'K = 0,13 mit PT_1-Filter + AW (\Delta\phi \approx 0,2°, Optimum)'), ...
+    struct('K', 1.00, 'filt', '[0.1 1]',  'aw', 'clamping', 'lim', 'on',  'label', 'K = 1,00 mit PT_1-Filter + AW (<0,01°, kritischer Bremsstrom!)')
+};
+
+res_pid = cell(length(cases), 1);
+for idx = 1:length(cases)
+    c = cases{idx};
+    set_param([mdl_pid '/Fürungsgrößenfilter'], 'Denominator', c.filt);
+    set_param([mdl_pid '/PID Controller'], ...
+        'P', num2str(c.K, '%.6f'), ...
+        'I', num2str(c.K / 0.132, '%.6f'), ...
+        'D', num2str(c.K * 0.024, '%.6f'), ...
+        'N', '1000', ...
+        'LimitOutput', c.lim, 'UpperSaturationLimit', '1', 'LowerSaturationLimit', '-1', ...
+        'AntiWindupMode', c.aw);
+    out = sim(mdl_pid, 'StopTime', '1.0');
+    logs = out.logsout;
+    res_pid{idx}.t    = logs.get('log_pos').Values.Time;
+    res_pid{idx}.pos  = logs.get('log_pos').Values.Data;
+    res_pid{idx}.cmd  = logs.get('log_cmd').Values.Data;
+    res_pid{idx}.filt = logs.get('log_filt').Values.Data;
+    res_pid{idx}.imot = logs.get('log_imot').Values.Data;
+    res_pid{idx}.umot = logs.get('log_umot').Values.Data;
+    res_pid{idx}.w    = logs.get('log_w').Values.Data;
+    res_pid{idx}.c    = c;
+    
+    % Werte nach Einschwingen (t > 0.1 s):
+    mask_step = res_pid{idx}.t >= 0.1;
+    max_pos = max(res_pid{idx}.pos(mask_step));
+    end_pos = res_pid{idx}.pos(end);
+    min_i   = min(res_pid{idx}.imot(mask_step));
+    max_i   = max(res_pid{idx}.imot(mask_step));
+    fprintf('Case %d (%s):\n   Max = %.2f deg (Overshoot = %.2f deg), End = %.3f deg, I_Mot = [%.2f A .. %.2f A]\n', ...
+        idx, c.label, max_pos, max_pos - 60, end_pos, min_i, max_i);
+end
+
+fig4 = figure('Position', [80, 80, 1180, 560], 'Color', 'w');
+tlo4 = tiledlayout(fig4, 2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+
+cols_c = [0.85 0.33 0.10;  % Orange: K=0.07 ohne Filter
+          0.93 0.69 0.13;  % Gelb/Gold: K=0.07 mit Filter
+          0.10 0.60 0.25;  % Grün: K=0.13 mit Filter (Optimum)
+          0.00 0.38 0.82]; % Blau: K=1.00 mit Filter (Kritischer Strom)
+
+% Subplot 1: Klappenwinkel phi_DK (Gesamtverlauf 10° -> 60°)
+ax4_1 = nexttile(tlo4, 1);
+hold(ax4_1, 'on'); grid(ax4_1, 'on'); box(ax4_1, 'on');
+plot(ax4_1, res_pid{2}.t, res_pid{2}.cmd, 'k--', 'LineWidth', 1.3, 'DisplayName', 'Sollwert (10° \rightarrow 60°)');
+plot(ax4_1, res_pid{2}.t, res_pid{2}.filt, ':', 'Color', [0.45 0.45 0.45], 'LineWidth', 1.5, 'DisplayName', 'PT_1-Vorfilter 1/(0,1s+1)');
+for idx = 1:length(cases)
+    plot(ax4_1, res_pid{idx}.t, res_pid{idx}.pos, 'LineWidth', 1.9, 'Color', cols_c(idx,:), 'DisplayName', cases{idx}.label);
+end
+xlabel(ax4_1, 'Zeit t [s]', 'FontWeight', 'bold');
+ylabel(ax4_1, 'Klappenwinkel \phi_{DK} [°]', 'FontWeight', 'bold');
+title(ax4_1, '1) Klappenwinkel \phi_{DK} (Sprung 10° \rightarrow 60° bei t = 0,1 s)', 'FontWeight', 'bold');
+xlim(ax4_1, [0.05 1.0]); ylim(ax4_1, [5 70]);
+lgd = legend(ax4_1, 'Location', 'southeast', 'FontSize', 7.3);
+set(lgd, 'Color', 'w', 'TextColor', 'k', 'EdgeColor', [0.3 0.3 0.3]);
+
+% Subplot 2: Zoom auf das Einschwingen am Sollwert 60° (58° .. 67°)
+ax4_2 = nexttile(tlo4, 2);
+hold(ax4_2, 'on'); grid(ax4_2, 'on'); box(ax4_2, 'on');
+yline(ax4_2, 60.0, 'k--', 'LineWidth', 1.3, 'DisplayName', 'Sollwert 60,0°');
+yline(ax4_2, 60.5, 'r:', 'LineWidth', 1.1, 'DisplayName', 'Max. Überschwingen (+0,5°)');
+yline(ax4_2, 59.75, 'b:', 'LineWidth', 1.1, 'DisplayName', 'Genauigkeitstoleranz (\pm0,25°)');
+yline(ax4_2, 60.25, 'b:', 'LineWidth', 1.1, 'HandleVisibility', 'off');
+for idx = 1:length(cases)
+    mask_s = res_pid{idx}.t >= 0.1;
+    ov = max(res_pid{idx}.pos(mask_s)) - 60;
+    plot(ax4_2, res_pid{idx}.t, res_pid{idx}.pos, 'LineWidth', 2.0, 'Color', cols_c(idx,:), ...
+        'DisplayName', sprintf('K = %.2f (%s): \\Delta\\phi_{ü} = +%.2f°', cases{idx}.K, ...
+        ternary(idx==1, 'ohne Filter', 'mit PT_1+AW'), ov));
+end
+xlabel(ax4_2, 'Zeit t [s]', 'FontWeight', 'bold');
+ylabel(ax4_2, 'Klappenwinkel \phi_{DK} [°]', 'FontWeight', 'bold');
+title(ax4_2, '2) Detailansicht Zielbereich (60°): Überschwingen & Genauigkeit', 'FontWeight', 'bold');
+xlim(ax4_2, [0.15 1.0]); ylim(ax4_2, [58.5 67.5]);
+lgd = legend(ax4_2, 'Location', 'northeast', 'FontSize', 7.5);
+set(lgd, 'Color', 'w', 'TextColor', 'k', 'EdgeColor', [0.3 0.3 0.3]);
+
+% Subplot 3: Motorstrom I_Mot [A] (Vergleich sanfter Verlauf K=0.07/0.13 vs. Flankenwechsel/Bremsstrom bei K=1.0)
+ax4_3 = nexttile(tlo4, 3);
+hold(ax4_3, 'on'); grid(ax4_3, 'on'); box(ax4_3, 'on');
+for idx = [4, 1, 2, 3] % Plot K=1 zuerst im Hintergrund, damit man K=0.07 und 0.13 davor klar sieht
+    lw = 1.9;
+    if idx == 4, lw = 1.4; end
+    mask_s = res_pid{idx}.t >= 0.1;
+    plot(ax4_3, res_pid{idx}.t, res_pid{idx}.imot, 'LineWidth', lw, 'Color', cols_c(idx,:), ...
+        'DisplayName', sprintf('K = %.2f (%s): I \\in [%.1f A, +%.1f A]', cases{idx}.K, ...
+        ternary(idx==1, 'ohne Filter', 'mit PT_1+AW'), min(res_pid{idx}.imot(mask_s)), max(res_pid{idx}.imot(mask_s))));
+end
+yline(ax4_3, 0, 'k-', 'LineWidth', 0.8, 'HandleVisibility', 'off');
+xlabel(ax4_3, 'Zeit t [s]', 'FontWeight', 'bold');
+ylabel(ax4_3, 'Motorstrom I_{Mot} [A]', 'FontWeight', 'bold');
+title(ax4_3, '3) Motorstrom I_{Mot} (Negativer Bremsstrom & Flankenwechsel bei K = 1!)', 'FontWeight', 'bold');
+xlim(ax4_3, [0.08 0.40]); ylim(ax4_3, [-4.8 5.2]);
+lgd = legend(ax4_3, 'Location', 'northeast', 'FontSize', 7.5);
+set(lgd, 'Color', 'w', 'TextColor', 'k', 'EdgeColor', [0.3 0.3 0.3]);
+
+% Subplot 4: Motorspannung U_Mot [V] nach +-100% PWM und * 12 V Batt
+ax4_4 = nexttile(tlo4, 4);
+hold(ax4_4, 'on'); grid(ax4_4, 'on'); box(ax4_4, 'on');
+for idx = [4, 1, 2, 3]
+    lw = 1.8;
+    if idx == 4, lw = 1.3; end
+    plot(ax4_4, res_pid{idx}.t, res_pid{idx}.umot, 'LineWidth', lw, 'Color', cols_c(idx,:), ...
+        'DisplayName', sprintf('K = %.2f (%s)', cases{idx}.K, ternary(idx==1, 'ohne Filter', 'mit PT_1+AW')));
+end
+yline(ax4_4, 2.30, 'r:', 'LineWidth', 1.2, 'DisplayName', 'Stat. Haltespannung Feder (\approx 2,3 V)');
+xlabel(ax4_4, 'Zeit t [s]', 'FontWeight', 'bold');
+ylabel(ax4_4, 'Motorspannung U_{Mot} [V]', 'FontWeight', 'bold');
+title(ax4_4, '4) Stellgröße U_{Mot} (nach \pm100% PWM-Saturation \cdot 12 V)', 'FontWeight', 'bold');
+xlim(ax4_4, [0.08 0.40]); ylim(ax4_4, [-13 13]);
+lgd = legend(ax4_4, 'Location', 'northeast', 'FontSize', 7.5);
+set(lgd, 'Color', 'w', 'TextColor', 'k', 'EdgeColor', [0.3 0.3 0.3]);
+
+exportgraphics(fig4, fullfile(img_dir, 'plot_v3_sim_pidt1_regler.png'), 'Resolution', 300, 'BackgroundColor', 'white');
+
+% Setze DK_V3_PIDT1_Regler.slx wieder sauber auf die optimale Einstellung (K = 0.13, PT1-Filter [0.1 1], Anti-Windup clamping, ohne Logging-Flags)
+set_param(ph_wsp.Outport(1),  'DataLogging', 'off');
+set_param(ph_filt.Outport(1), 'DataLogging', 'off');
+set_param(ph_batt.Outport(1), 'DataLogging', 'off');
+set_param(ph_imot.Outport(1), 'DataLogging', 'off');
+set_param(ph_w.Outport(1),    'DataLogging', 'off');
+set_param(ph_pos.Outport(1),  'DataLogging', 'off');
+
+set_param([mdl_pid '/WinkelSprung'], 'Time', '1', 'Before', '10', 'After', '60');
+set_param([mdl_pid '/Fürungsgrößenfilter'], 'Denominator', '[0.1 1]');
+set_param([mdl_pid '/+-100%'], 'UpperLimit', '1', 'LowerLimit', '-1');
+set_param([mdl_pid '/Batt'], 'Gain', '12');
+set_param([mdl_pid '/PID Controller'], ...
+    'P', '0.13', 'I', '0.13/0.132', 'D', '0.13*0.024', 'N', '1000', ...
+    'LimitOutput', 'on', 'UpperSaturationLimit', '1', 'LowerSaturationLimit', '-1', ...
+    'AntiWindupMode', 'clamping');
+
+save_system(mdl_pid, fullfile(script_dir, 'DK_V3_PIDT1_Regler.slx'));
+Simulink.exportToVersion(mdl_pid, fullfile(script_dir, 'DK_V3_PIDT1_Regler_R2024a.slx'), 'R2024a');
+close_system(mdl_pid, 0);
+
+
+%% ========================================================================
+%% 4. TESTFRAGEN-PLOTS (KAPITEL 4) -> IM UNTERORDNER images/
+%% ========================================================================
 s = tf('s');
 Fo_test = (s + 1) / (s^2 * (s + 3));
-% Alternativ über zpk: Fo_test = zpk([-1], [0 0 -3], 1);
 
 fig5 = figure('Position', [100, 100, 620, 460], 'Color', 'w');
 ax5 = axes(fig5);
@@ -491,13 +443,12 @@ cols_t = [0.00 0.38 0.82; 0.85 0.33 0.10; 0.10 0.60 0.25];
 for b = 1:size(r_test, 1)
     plot(ax5, real(r_test(b,:)), imag(r_test(b,:)), 'LineWidth', 2.4, 'Color', cols_t(b,:));
 end
-% Asymptotenschnittpunkt: sigma_A = (0 + 0 - 3 - (-1)) / (3 - 1) = -2 / 2 = -1
 xline(ax5, -1, ':', 'Color', [0.4 0.4 0.4], 'LineWidth', 1.5);
 h_tp = plot(ax5, [0, 0, -3], [0, 0, 0], 'kx', 'MarkerSize', 11, 'LineWidth', 2.2);
 h_tz = plot(ax5, -1, 0, 'bo', 'MarkerSize', 10, 'LineWidth', 2.2, 'MarkerFaceColor', 'w');
 text(ax5, 0.1, 0.35, 's_{P1,2} = 0 (Doppelpol)', 'FontWeight', 'bold', 'FontSize', 9.5);
 text(ax5, -3.4, 0.35, 's_{P3} = -3', 'FontWeight', 'bold', 'FontSize', 9.5);
-text(ax5, -0.9, -0.35, 's_{N1} = -1 (\sigma_A = -1)', 'FontWeight', 'bold', 'FontSize', 9.5, 'Color', [0 0.38 0.82]);
+text(ax5, -0.9, -0.35, 's_{N1} = -1 (s_W = -1)', 'FontWeight', 'bold', 'FontSize', 9.5, 'Color', [0 0.38 0.82]);
 xlabel(ax5, 'Realteil \sigma [s^{-1}]', 'FontWeight', 'bold');
 ylabel(ax5, 'Imaginaerteil j\omega [s^{-1}]', 'FontWeight', 'bold');
 title(ax5, 'Testfrage: WOK fuer s_{P1,2} = 0, s_{P3} = -3, s_{N1} = -1', 'FontWeight', 'bold');
@@ -505,15 +456,12 @@ xlim(ax5, [-4 1]); ylim(ax5, [-3.5 3.5]);
 lgd = legend(ax5, [h_tp, h_tz], {'Pole (0, 0, -3)', 'Nullstelle (-1)'}, 'Location', 'northwest');
 set(lgd, 'Color', 'w', 'TextColor', 'k', 'EdgeColor', [0.3 0.3 0.3]);
 
-exportgraphics(fig5, fullfile(script_dir, 'plot_v3_testfrage_wok.png'), 'Resolution', 300, 'BackgroundColor', 'white');
+exportgraphics(fig5, fullfile(img_dir, 'plot_v3_testfrage_wok.png'), 'Resolution', 300, 'BackgroundColor', 'white');
 
-
-% 4.2 Testfrage 6: Pole/Nullstellen und Sprungantwort von PT1-, PD- und PDT1-Glied
+% 4.2 Testfrage 6: PT1, PD, PDT1
 fig6 = figure('Position', [100, 100, 1180, 560], 'Color', 'w');
 tlo6 = tiledlayout(fig6, 2, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 
-% --- Reihe 1: Pol-/Nullstellen-Diagramme ---
-% 1) PT1: F(s) = K / (T1*s + 1), Pol bei s_P = -1/T1 = -2
 ax6_1 = nexttile(tlo6, 1);
 hold(ax6_1, 'on'); grid(ax6_1, 'on'); box(ax6_1, 'on');
 xline(ax6_1, 0, 'k-'); yline(ax6_1, 0, 'k-');
@@ -523,7 +471,6 @@ title(ax6_1, 'PT_1-Glied: Pol-/Nullstellenplan', 'FontWeight', 'bold');
 xlabel(ax6_1, 'Realteil \sigma'); ylabel(ax6_1, 'Imaginaerteil j\omega');
 xlim(ax6_1, [-4 1]); ylim(ax6_1, [-1 1]);
 
-% 2) PD: F(s) = K * (T_V*s + 1), Nullstelle bei s_N = -1/T_V = -1
 ax6_2 = nexttile(tlo6, 2);
 hold(ax6_2, 'on'); grid(ax6_2, 'on'); box(ax6_2, 'on');
 xline(ax6_2, 0, 'k-'); yline(ax6_2, 0, 'k-');
@@ -533,7 +480,6 @@ title(ax6_2, 'Ideales PD-Glied: Pol-/Nullstellenplan', 'FontWeight', 'bold');
 xlabel(ax6_2, 'Realteil \sigma'); ylabel(ax6_2, 'Imaginaerteil j\omega');
 xlim(ax6_2, [-4 1]); ylim(ax6_2, [-1 1]);
 
-% 3) PDT1: F(s) = K * (T_V*s + 1) / (T_1*s + 1), s_N = -1/T_V = -1, s_P = -1/T_1 = -5 (T_V > T_1)
 ax6_3 = nexttile(tlo6, 3);
 hold(ax6_3, 'on'); grid(ax6_3, 'on'); box(ax6_3, 'on');
 xline(ax6_3, 0, 'k-'); yline(ax6_3, 0, 'k-');
@@ -545,25 +491,20 @@ title(ax6_3, 'Reales PDT_1-Glied (T_V > T_1): P/N-Plan', 'FontWeight', 'bold');
 xlabel(ax6_3, 'Realteil \sigma'); ylabel(ax6_3, 'Imaginaerteil j\omega');
 xlim(ax6_3, [-6.5 1]); ylim(ax6_3, [-1 1]);
 
-% --- Reihe 2: Sprungantworten h(t) ---
 t_vec = linspace(0, 2.5, 500);
-% 1) PT1: h(t) = K * (1 - exp(-t/T1)) mit K=1, T1=0.5
 ax6_4 = nexttile(tlo6, 4);
 hold(ax6_4, 'on'); grid(ax6_4, 'on'); box(ax6_4, 'on');
 h_pt1 = 1 * (1 - exp(-t_vec / 0.5));
 plot(ax6_4, [-0.3 0 t_vec], [0 0 h_pt1], 'LineWidth', 2.2, 'Color', [0.00 0.38 0.82]);
 plot(ax6_4, [0 0.5], [0 1], 'r--', 'LineWidth', 1.2);
-yline(ax6_4, 1, 'k:', 'K');
-xline(ax6_4, 0.5, 'k:', 'T_1');
+yline(ax6_4, 1, 'k:', 'K'); xline(ax6_4, 0.5, 'k:', 'T_1');
 title(ax6_4, 'PT_1-Glied: Sprungantwort h(t)', 'FontWeight', 'bold');
 xlabel(ax6_4, 'Zeit t [s]'); ylabel(ax6_4, 'h(t)');
 xlim(ax6_4, [-0.3 2.5]); ylim(ax6_4, [-0.1 1.3]);
 
-% 2) PD: h(t) = K * (1 + T_V * delta(t))
 ax6_5 = nexttile(tlo6, 5);
 hold(ax6_5, 'on'); grid(ax6_5, 'on'); box(ax6_5, 'on');
 plot(ax6_5, [-0.3 0 0 2.5], [0 0 1 1], 'LineWidth', 2.2, 'Color', [0.00 0.38 0.82]);
-% Dirac-Stoß Pfeil bei t = 0
 quiver(ax6_5, 0, 0, 0, 2.8, 0, 'r', 'LineWidth', 2.5, 'MaxHeadSize', 0.4);
 text(ax6_5, 0.12, 2.3, 'Dirac-Impuls K\cdot T_V\cdot \delta(t) \rightarrow \infty', 'Color', 'r', 'FontWeight', 'bold', 'FontSize', 9);
 yline(ax6_5, 1, 'k:', 'K');
@@ -571,19 +512,19 @@ title(ax6_5, 'Ideales PD-Glied: Sprungantwort h(t)', 'FontWeight', 'bold');
 xlabel(ax6_5, 'Zeit t [s]'); ylabel(ax6_5, 'h(t)');
 xlim(ax6_5, [-0.3 2.5]); ylim(ax6_5, [-0.2 3.2]);
 
-% 3) PDT1: h(t) = K * (1 + (T_V/T_1 - 1)*exp(-t/T_1)) mit K=1, T_V=1.0, T_1=0.25 -> Start bei K*T_V/T_1 = 4
 ax6_6 = nexttile(tlo6, 6);
 hold(ax6_6, 'on'); grid(ax6_6, 'on'); box(ax6_6, 'on');
 h_pdt1 = 1 * (1 + (1.0/0.25 - 1) * exp(-t_vec / 0.25));
 plot(ax6_6, [-0.3 0 0 t_vec], [0 0 h_pdt1(1) h_pdt1], 'LineWidth', 2.2, 'Color', [0.00 0.38 0.82]);
-yline(ax6_6, 1, 'k:', 'K = 1');
-yline(ax6_6, 4, 'r:', 'K \cdot T_V / T_1');
-xline(ax6_6, 0.25, 'k:', 'T_1');
+yline(ax6_6, 1, 'k:', 'K = 1'); yline(ax6_6, 4, 'r:', 'K \cdot T_V / T_1'); xline(ax6_6, 0.25, 'k:', 'T_1');
 title(ax6_6, 'Reales PDT_1-Glied: Sprungantwort h(t)', 'FontWeight', 'bold');
 xlabel(ax6_6, 'Zeit t [s]'); ylabel(ax6_6, 'h(t)');
 xlim(ax6_6, [-0.3 2.5]); ylim(ax6_6, [-0.2 4.5]);
 
-exportgraphics(fig6, fullfile(script_dir, 'plot_v3_testfrage_glieder.png'), 'Resolution', 300, 'BackgroundColor', 'white');
+exportgraphics(fig6, fullfile(img_dir, 'plot_v3_testfrage_glieder.png'), 'Resolution', 300, 'BackgroundColor', 'white');
 
-close_system(mdl_v3, 0);
-fprintf('=== ALLE PLOTS UND MODELLE FUER V3 ERFOLGREICH GENERIERT! ===\n');
+fprintf('=== ALLE PLOTS IM ORDNER images/ UND MODELLE ERFOLGREICH GENERIERT! ===\n');
+
+function out = ternary(cond, a, b)
+    if cond, out = a; else, out = b; end
+end
