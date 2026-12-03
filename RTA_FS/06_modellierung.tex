@@ -64,8 +64,35 @@ mit dem Antriebsmoment $M_{\text{Klappe}} = k_G \cdot M_{\text{Mot}}$:
 \begin{tcolorbox}
 \boxtitle{Plausibilitätsprüfungen}
 \begin{itemize}
-  \item Vorzeichen der Kennlinien prüfen (z.\,B. Reibmoment wirkt immer der Bewegungsrichtung entgegen: $\text{sign}(\dot{\varphi})$).
-  \item Federmoment muss im stromlosen Zustand größer sein als die Reibung ($M_F > M_{\text{Reib}}$), damit Fail-Safe gesichert ist.
-  \item Maximales Motormoment muss Feder- und Reibmoment sicher überwinden: $k_M \cdot I_{\max} \cdot k_G > M_F + M_{\text{Reib}}$.
+  \item \textbf{SI-Gleichheit:} $k_M\,[\text{Nm/A}] \approx k_{\text{EMK}}\,[\text{Vs/rad}]$ (Leistungsgleichheit $u_{\text{EMK}} I = M \omega$).
+  \item \textbf{Reibung:} Wirkt stets gegen die Drehrichtung ($\text{sgn}(\omega)$).
+  \item \textbf{Fail-Safe:} $M_{F,\min} > M_{\text{Reib}}$ (sichere Rückstellung in Notlaufposition ohne Strom).
+  \item \textbf{Öffnen:} $M_{\text{Mot},\max} = k_M \cdot \frac{U}{R_A} > M_{F,\max} + M_{\text{Reib}}$.
+\end{itemize}
+\end{tcolorbox}
+
+\subsection{Experimentelle Parameterbestimmung (V2)}
+\begin{tcolorbox}
+\boxtitle{Messverfahren (Drosselklappe)}
+\begin{itemize}
+  \item \textbf{$R_A$:} Rotor blockieren ($\omega = 0 \Rightarrow u_{\text{EMK}} = 0$), Betriebsstrom ($1\,\text{A}$) an versch.\ Lamellen einprägen $\Rightarrow R_A = U/I$ (genauer als Ohmmeter wegen Bürsten-/Oxidschicht).
+  \item \textbf{$L_A$:} (1) RLC-Meter ($1\,\text{kHz}$); (2) besser: Spannungssprung bei blockiertem Rotor am Oszi $\Rightarrow \tau_{\text{el}}$ ablesen, $L_A = R_A \cdot \tau_{\text{el}}$.
+  \item \textbf{$k_{\text{Gr}}$:} Zähne zählen ($k_{\text{Gr}} = 1/i$).
+  \item \textbf{$M_F$ \& $M_R$:} Kraftmesser beim Öffnen ($F_{\text{auf}} = F_F + F_R$) und Schließen ($F_{\text{zu}} = F_F - F_R$) $\Rightarrow F_F = \frac{F_{\text{auf}}+F_{\text{zu}}}{2}$, $F_R = \frac{F_{\text{auf}}-F_{\text{zu}}}{2}$; auf Motorwelle: $M_{\text{Mot}} = F \cdot r \cdot k_{\text{Gr}}$; Steigung $c_F$ aus 2 Winkeln.
+  \item \textbf{$k_{\text{Mot}}$:} Kraft-/Stromänderung messen: $k_{\text{Mot}} = \frac{\Delta F \cdot r \cdot k_{\text{Gr}}}{\Delta I}$.
+  \item \textbf{$k_{\text{EMK}}$ (2 Wege, stromlos aufdrücken):} (1) Mittlere Spannung/Geschwindigkeit: $k_{\text{EMK}} = \frac{\bar{u}_{\text{EMK}} \cdot \Delta t \cdot k_{\text{Gr}}}{\Delta\varphi_{\text{DK}}}$; (2) 8 Kommutator-Oberschwingungen $= 1$ Umdrehung ($2\pi$): $k_{\text{EMK}} = \frac{\bar{u}_{\text{EMK}} \cdot \Delta t_8}{2\pi}$.
+  \item \textbf{$J$:} Geometrie/Masse ($J = \frac{1}{2}mr^2$); $J_{\text{ges}} = J_{\text{Rotor}} + k_{\text{Gr}}^2 J_{\text{Klappe}} \approx J_{\text{Rotor}}$ (quadratische Reduktion!).
+\end{itemize}
+\end{tcolorbox}
+
+\subsection{Reglerentwurf \& Nichtlinearitäten (V3)}
+\begin{tcolorbox}
+\boxtitle{Entwurfsvorgehen \& Praxiseffekte (WOK $\to$ Simulation)}
+\begin{itemize}
+  \item \textbf{Vorgehen:} Nichtlinearitäten (Feder, Reibung) für die lineare WOK zuerst vernachlässigen, dann im nichtlinearen Modell testen.
+  \item \textbf{P-Regler-Problem:} Ohne Störungen gut (Streckenintegrator), mit Nichtlinearitäten \textbf{bleibende Abweichung}! Ursache: Feder ($U_{\text{halt}} \approx 2{,}3\,\text{V}$) und Reibung greifen \emph{vor} dem Streckenintegrator an; bei kleinem $e$ reicht $U = K_P e$ nicht zum Weiterdrehen.
+  \item \textbf{Reglerwahl:} I-Anteil zwingend nötig. Da I- und PI-Regler an der $IT_2$-Strecke (Doppelpol $s=0$) instabil sind $\Rightarrow$ \textbf{$\text{PIDT}_1$-Regler} ($T_N, T_V$ über Nullstellen $s_{N1}, s_{N2}$ via Koeffizientenvergleich).
+  \item \textbf{Überschwingen trotz $D=1$:} Langsame Reglernullstelle $s_{N1}$ wirkt wie PD-Glied $\Rightarrow$ \textbf{$\text{PT}_1$-Führungsgrößenfilter} $\frac{1}{T_F s + 1}$ ($T_F = 1/|s_{N1}|$) zur Pol-/Nullstellenkompensation.
+  \item \textbf{Stellbegrenzung \& Verstärkung:} PWM $\pm 100\,\%$ ($[-1, 1]$) $\cdot 12\,\text{V}$ + \textbf{Anti-Windup (Clamping)}. Zu hohes $K$ liefert zwar minimalen Winkelfehler, erzeugt aber kritische Stromflankenwechsel und negative Bremsströme (Wärme, Getriebeverschleiß).
 \end{itemize}
 \end{tcolorbox}
