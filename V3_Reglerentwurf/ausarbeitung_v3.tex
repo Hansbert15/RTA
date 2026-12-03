@@ -1,5 +1,5 @@
 \RequirePackage{amsmath,mathtools}
-\documentclass[a4paper,10pt,department=FakEI]{OTHRartcl}
+\documentclass[a4paper,11pt,department=FakEI]{OTHRartcl}
 
 % ==============================================================================
 % PAKETE & EINSTELLUNGEN
@@ -35,9 +35,9 @@
     a4paper,
     top=18mm,
     bottom=18mm,
-    left=18mm,
-    right=18mm,
-    headheight=14pt,
+    left=16mm,
+    right=16mm,
+    headheight=15pt,
     headsep=5mm,
     footskip=8mm
 }
@@ -62,14 +62,14 @@
 
 % Bildunterschriften
 \captionsetup{
-    font={small},
+    font={normalsize},
     labelfont={bf,color=primaryBlue},
     labelsep=colon,
-    skip=3pt
+    skip=4pt
 }
 
 % Tabellenabstände
-\renewcommand{\arraystretch}{1.12}
+\renewcommand{\arraystretch}{1.18}
 
 % Boxen-Design
 \tcbset{
@@ -78,13 +78,13 @@
     colframe=primaryBlue!35,
     boxrule=0.6pt,
     arc=1.5mm,
-    left=3mm, right=3mm, top=2mm, bottom=2mm
+    left=3.5mm, right=3.5mm, top=2.5mm, bottom=2.5mm
 }
 
 % MATLAB Listings
 \lstdefinestyle{matlabstyle}{
     language=Matlab,
-    basicstyle=\ttfamily\scriptsize,
+    basicstyle=\ttfamily\footnotesize,
     backgroundcolor=\color{lightgray},
     frame=single,
     rulecolor=\color{primaryBlue!35},
@@ -92,8 +92,8 @@
     commentstyle=\color{codeGreen},
     numbers=none,
     breaklines=true,
-    aboveskip=3pt,
-    belowskip=3pt
+    aboveskip=4pt,
+    belowskip=4pt
 }
 
 % Kopf- und Fußzeilen
@@ -105,17 +105,17 @@
 
 % Absatzformatierung
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{2.5pt}
+\setlength{\parskip}{4pt}
 
 % Inhaltsverzeichnis Konfiguration
 \setcounter{tocdepth}{2}
 \setcounter{secnumdepth}{2}
 \addto\captionsngerman{\renewcommand*{\contentsname}{Inhalt}}
-\deftocheading{toc}{\noindent{\Large\bfseries #1}\par\vspace{2.5mm}}
+\deftocheading{toc}{\noindent{\Large\bfseries #1}\par\vspace{3mm}}
 
 \DeclareTOCStyleEntry[
     linefill=\TOCLineLeaderFill,
-    beforeskip=2.5pt plus 1pt,
+    beforeskip=3pt plus 1pt,
     entrynumberformat=\bfseries,
     entryformat=\bfseries,
     pagenumberformat=\bfseries
@@ -123,7 +123,7 @@
 
 \DeclareTOCStyleEntry[
     linefill=\TOCLineLeaderFill,
-    beforeskip=0.5pt,
+    beforeskip=1pt,
     indent=1.5em,
     numwidth=2.2em
 ]{tocline}{subsection}
@@ -151,7 +151,7 @@
 \vspace{7mm}
 
 \begin{center}
-    {\fontsize{18}{22}\selectfont\bfseries Versuch V3: Reglerentwurf Drosselklappe}
+    {\fontsize{19}{23}\selectfont\bfseries Versuch V3: Reglerentwurf Drosselklappe}
 \end{center}
 
 \vspace{4mm}
@@ -163,7 +163,7 @@
     boxrule=0.7pt,
     left=8mm, right=8mm, top=5.5mm, bottom=5.5mm
 ]
-\fontsize{10.5}{16}\selectfont
+\fontsize{11}{16}\selectfont
 \noindent
 Studiengang:\,\underline{\makebox[5.6cm][l]{\strut\hspace{1.5mm}\textbf{Elektro- und Informationstechnik}}}
 \hspace{9mm}
@@ -186,7 +186,7 @@ Teilnehmer:\,\underline{\makebox[5.6cm][l]{\strut\hspace{1.5mm}\textbf{Johannes 
 \hphantom{Teilnehmer:\,}\underline{\makebox[5.6cm][l]{\strut\hspace{1.5mm}\textbf{Eduardo Llama}}}
 \end{tcolorbox}
 
-\vspace{5mm}
+\vspace{6mm}
 
 \begingroup
 \hypersetup{linkcolor=black}
@@ -196,52 +196,48 @@ Teilnehmer:\,\underline{\makebox[5.6cm][l]{\strut\hspace{1.5mm}\textbf{Johannes 
 \clearpage
 
 % ##############################################################################
-% SEITE 2: GRUNDLAGEN, MITSCHRIFTEN AUS V2 & VORBEREITUNG (KAP. 1)
+% SEITE 2: GRUNDLAGEN, PARAMETER & SIMULINK-STRUKTUR (KAP. 1)
 % ##############################################################################
-\section{Grundlagen und Vorbereitung (inkl. Mitschriften aus V2 \& V3)}
+\section{Grundlagen und Vorbereitung}
 
-\subsection{Anforderungen an die Drosselklappenlageregelung (Kap.~1.3)}
-Für die elektrisch betätigte Drosselklappe (E-Gas) eines Ottomotors gelten laut Versuchsvorbesprechung folgende Anforderungen:
+\subsection{Anforderungen an die Lageregelung (Kap.~1.3)}
 \begin{itemize}\setlength{\itemsep}{2pt}
-    \item \textbf{Genauigkeit:} Sehr hohe stationäre Genauigkeit ($e_{\infty} \to 0^\circ$, zulässige Abweichung $\textbf{max.\ 0,25}^\circ$). Bereits kleinste Winkelabweichungen verändern im Leerlauf- und Teillastbereich den Luftmassenstrom merklich und führen zu Drehzahlschwankungen oder erhöhten Emissionen.
-    \item \textbf{Überschwingen:} Minimales Überschwingen ($\textbf{max.\ 0,5}^\circ$, idealerweise aperiodisch $D \ge 1$). Ein stärkeres Überschwingen nahe der Endlagen ($0^\circ$ bzw.\ $90^\circ$) führt zu hartem mechanischem Anschlagen (Gefahr von Getriebeschäden), erzeugt Drehmomentstöße im Fahrzeug und provoziert wegen des Vorzeichenwechsels der Geschwindigkeit ein Hängenbleiben in der Haftreibung.
-    \item \textbf{Geschwindigkeit:} Sehr hohe Stellgeschwindigkeit (\textbf{Hälfte des Kommandosprungs in $\le 100\,\text{ms}$}, Gesamtausregelzeit ca.\ $150\dots 200\,\text{ms}$), damit der Motor verzögerungsfrei auf Gaspedalbefehle sowie schnelle Momenteneingriffe reagiert.
+    \item \textbf{Genauigkeit:} Stationär exakt ($e_{\infty} \le \textbf{0,25}^\circ$) für präzisen Luftmassenstrom.
+    \item \textbf{Überschwingen:} Maximal $\textbf{0,5}^\circ$ ($D \ge 1$) zum Schutz der mechanischen Anschläge ($0^\circ / 90^\circ$) und gegen Haftreibungs-Effekte.
+    \item \textbf{Geschwindigkeit:} Hälfte des Kommandosprungs in $\le \textbf{100\,ms}$ für direktes Ansprechen des Motors.
 \end{itemize}
 
-\subsection{Übernahme der Messwerte aus Versuch V2 und Struktur des geregelten Modells}
-In Versuch V2 wurden die elektrischen und mechanischen Kennwerte ($\tau_{\text{el}} = L/R$ des Anker-RL-Glieds sowie $\tau_{\text{mech}}$ des Motors über den gespiegelten Stromverlauf, da die Gegen-EMK $u_{\text{EMK}} = k_{\text{EMK}}\,\omega$ proportional zur Drehzahl ist) bestimmt. Schnelle Kommandoänderungen und das Abbremsen am Anschlag ($\omega \to 0 \Rightarrow u_{\text{EMK}} \to 0$) bewirken ausgeprägte Stromüberhöhungen bzw.\ den Blockierstrom $U/R$.
+\subsection{Parameter aus Versuch V2 und V3-Muster}
 \begin{table}[H]
 \centering
-\scriptsize
-\caption{Zusammenfassung der Messwerte aus Versuch V2 (\texttt{ausarbeitung\_v2.pdf}, \texttt{EI7\_V2.slx}) und der V3-Musterparameter (\texttt{TF\_DK.m}).}
+\footnotesize
+\caption{Wichtigste Kennwerte aus Versuch V2 (\texttt{EI7\_V2.slx}) und V3-Muster (\texttt{TF\_DK.m} / \texttt{DK\_V3.slx}).}
 \label{tab:v2_parameter}
-\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llll@{}}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lll@{}}
 \toprule
-\textbf{Teilmodell / Größe} & \textbf{Rohmessung Klappe (\texttt{Mappe1.xlsx})} & \textbf{Finales V2-Modell (\texttt{EI7\_V2.slx})} & \textbf{V3-Laborvorlage (\texttt{TF\_DK.m} / \texttt{DK\_V3.slx})} \\
+\textbf{Größe} & \textbf{Finales V2-Modell (\texttt{EI7\_V2.slx})} & \textbf{V3-Laborvorlage (\texttt{TF\_DK.m})} \\
 \midrule
-\textbf{Ankerkreis ($R_A, T_{\text{el}}$)} & $R_A = 2{,}5\,\Omega$ (aus $1\,\text{A}$-Messung) & $1/R_A = 0{,}4\,\text{A/V}$, $T_{\text{el}} = 0{,}625\,\text{ms}$ ($1{,}56\,\text{mH}$) & $1/R_A = 0{,}4\,\text{A/V}$ ($2{,}5\,\Omega$), $T_{\text{el}} = 0{,}6\,\text{ms}$ \\
-\textbf{Motorkonstante / EMK} & $0{,}44\,\text{A}$ bei $3\,\text{N}$ ($\Delta F\cdot r\cdot K_{\text{Gr}}/\Delta I$) & $k_{\text{Mot}} = 0{,}027\,\text{Nm/A}$, $k_{\text{EMK}} = 0{,}030\,\text{Vs/rad}$ & $F_2 = F_4 = 0{,}03\,\text{Nm/A}$ (bzw.\ $\text{Vs/rad}$) \\
-\textbf{Trägheit \& Getriebe} & Zähne gezählt: $i = 20$ ($K_{\text{Gr}} = 0{,}05$) & $J \approx J_{\text{Rotor}} = 7{,}2\cdot 10^{-6}\,\text{kg\,m}^2$, $K_{\text{Gr}} = 0{,}05$ & $J = 8\cdot 10^{-6}\,\text{kg\,m}^2$, $K_{\text{Gr}} = 0{,}05$ \\
-\textbf{Notlauffeder $M_F(\phi)$} & $F_F(7{,}5^\circ)=4{,}5\,\text{N}$; $c_{F,\text{DK}} = 1{,}24\,\text{mNm/}^\circ$ & $\phi_0 = 7{,}5^\circ$, $M_{F,\text{Mot}} = 0{,}015\dots 0{,}022\,\text{Nm}$ & $\phi_0 = 5^\circ$, Sprung $\pm 0{,}025\dots 0{,}029\,\text{Nm}$ \\
-\textbf{Reibmoment $M_R$} & $F_{\text{auf/zu}} = F_F \pm F_R \Rightarrow \bar{F}_R \approx 9{,}67\,\text{N}$ & $M_{R,\text{Mot}} = \pm 0{,}008\,\text{Nm}\cdot\operatorname{sign}(\omega)$ & Coulomb-Lookup: $\pm 0{,}01\,\text{Nm}$ am Motor \\
+\textbf{Ankerkreis ($R_A, T_{\text{el}}$)} & $1/R_A = 0{,}4\,\text{A/V}$, $T_{\text{el}} = 0{,}625\,\text{ms}$ & $1/R_A = 0{,}4\,\text{A/V}$ ($2{,}5\,\Omega$), $T_{\text{el}} = 0{,}6\,\text{ms}$ \\
+\textbf{Motor / EMK} & $k_{\text{Mot}} = 0{,}027\,\text{Nm/A}$, $k_{\text{EMK}} = 0{,}030\,\text{Vs/rad}$ & $F_2 = F_4 = 0{,}03\,\text{Nm/A}$ (bzw.\ $\text{Vs/rad}$) \\
+\textbf{Trägheit \& Getriebe} & $J = 7{,}2\cdot 10^{-6}\,\text{kg\,m}^2$, $K_{\text{Gr}} = 0{,}05$ & $J = 8\cdot 10^{-6}\,\text{kg\,m}^2$, $K_{\text{Gr}} = 0{,}05$ \\
+\textbf{Feder \& Reibung} & $\phi_0 = 7{,}5^\circ$, $M_F = 15\dots 22\,\text{mNm}$, $M_R = 8\,\text{mNm}$ & $\phi_0 = 5^\circ$, $M_F = \pm 25\dots 29\,\text{mNm}$, $M_R = \pm 10\,\text{mNm}$ \\
 \bottomrule
 \end{tabular*}
 \end{table}
 
-\subsection{MATLAB m-File \texttt{TF\_DK\_Stud.m} (\texttt{TF\_DK.m}) und Simulink-Struktur}
-Da das Wurzelortskurvenverfahren ein rein lineares Entwurfsverfahren ist, werden für die Reglerauswahl die Nichtlinearitäten (Notlauffeder und Reibung) vernachlässigt bzw.\ im Modell auskommentiert und ein Regler gewählt, der Störgrößen gut ausregeln kann. Zudem wird eine Begrenzung für die Eingangsspannung eingebaut: Der Regler gibt ein normiertes PWM-Tastverhältnis aus, das über einen Saturation-Block (\texttt{+-100\%}, Grenzen $[-1, +1]$) begrenzt und anschließend mit der Batteriespannung (\texttt{Batt = 12}) auf $\pm 12\,\text{V}$ skaliert wird (Abbildung~\ref{fig:simulink_v3}):
+\subsection{Lineare Strecke (\texttt{TF\_DK\_Stud.m}) und Simulink-Modell}
+Für den WOK-Entwurf werden Feder und Reibung vernachlässigt. In Simulink folgt nach dem Regler die PWM-Begrenzung (\texttt{+-100\%} $\triangleq [-1, +1]$) und die Batteriespannung (\texttt{Batt = 12\,V}):
 \begin{lstlisting}[style=matlabstyle]
-z_1 = [0.4];  n_1 = [0.0006 1]; F1 = tf(z_1, n_1)          % TF Anker (R, L): Spannung -> Strom
-F2  = 0.03;   z_3 = [1]; n_3 = [8e-6 0]; F3 = tf(z_3, n_3) % Strom -> Moment (F2) -> Winkelgeschwindigkeit (F3)
-F123  = F1 * F2 * F3;   F4 = 0.03;   F1234 = feedback(F123, F4) % Kreisstruktur mit Gegen-EMK F4 im Rueckfuehrzweig
-z_5 = [0.05 * 180/pi];  n_5 = [1 0]; F5 = tf(z_5, n_5)     % (in TF_DK.m optional * 12 wegen PWM -> Spannung)
-F12345 = F1234 * F5                                        % Lineare Strecke ohne Regler (Pole: 0; -46,3; -1620,4 s^-1)
+F1 = tf([0.4], [0.0006 1]);  F2 = 0.03;  F3 = tf([1], [8e-6 0]);   % Anker, Moment, Mechanik
+F1234  = feedback(F1 * F2 * F3, 0.03);                             % Gegen-EMK F4 = 0.03
+F5     = tf([0.05 * 180/pi], [1 0]);                               % (in TF_DK.m * 12 fuer PWM)
+F12345 = F1234 * F5;                                               % Pole: 0; -46,3; -1620,4 s^-1
 \end{lstlisting}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth,height=3.6cm,keepaspectratio]{images/plot_v3_simulink_blockschaltbild.png}
-\caption{Vollständiges Simulink-Regelkreismodell \texttt{DK\_V3\_PIDT1\_Regler.slx} mit $\text{PT}_1$-Führungsgrößenfilter $\frac{1}{0{,}1s+1}$, $\text{PIDT}_1$-Regler (mit Anti-Windup), $\pm 100\,\%$ PWM-Saturation (\texttt{[-1, 1]}) und Batteriespannungs-Verstärkung (\texttt{Batt = 12}).}
+\includegraphics[width=\textwidth,height=7.0cm,keepaspectratio]{images/plot_v3_simulink_blockschaltbild.png}
+\caption{Simulink-Regelkreis \texttt{DK\_V3\_PIDT1\_Regler.slx} mit $\text{PT}_1$-Vorfilter $\frac{1}{0{,}1s+1}$, $\text{PIDT}_1$-Regler (Anti-Windup), $\pm 100\,\%$ PWM-Saturation und \texttt{Batt = 12}.}
 \label{fig:simulink_v3}
 \end{figure}
 
@@ -252,132 +248,148 @@ F12345 = F1234 * F5                                        % Lineare Strecke ohn
 % ##############################################################################
 \section{Regelkreis mit P-Regler (Kap.~2.3 \& 2.3.1)}
 
-\subsection{Wurzelortskurve und optimale Verstärkung für schnellstes Einschwingen}
-Mit einem P-Regler ($F_R(s) = K_P$) wandern die beiden dominanten reellen Pole $s_{P1} = 0$ und $s_{P2} = -46{,}29\,\text{s}^{-1}$ aufeinander zu und treffen sich im Verzweigungspunkt $s_{1,2} = \textbf{-22,98\,s}^{-1}$. Solange die Pole auf der reellen Achse bleiben, schwingt das System ohne Oszillationen immer schneller ein; nach dem Verzweigungspunkt treten Oszillationen auf, bis das System bei sehr großem $K_P$ instabil wird. Der aperiodische Grenzfall ($D = 1$, schnellstes Einschwingen ohne Überschwingen) liegt bei:
+\subsection{Wurzelortskurve und optimale Verstärkung}
+Die dominanten Pole ($0$ und $-46{,}3\,\text{s}^{-1}$) treffen sich im Verzweigungspunkt $s_{1,2} = \textbf{-23,0\,s}^{-1}$ ($D = 1$, schnellstes Einschwingen ohne Oszillationen):
 \begin{equation}
-    K_{P,\text{opt}} = \mathbf{0{,}1195}\,\text{V}/^\circ \qquad \text{(bzw.\ mit Faktor } 12 \text{ aus PWM}\to\text{Spannung: } K_{P,\text{PWM,opt}} = \frac{0{,}1195}{12} \approx \mathbf{0{,}010}\text{)}
+    K_{P,\text{opt}} = \mathbf{0{,}1195}\,\text{V}/^\circ \qquad \text{(mit PWM-Faktor } 12\text{: } K_{P,\text{PWM,opt}} \approx \mathbf{0{,}010}\text{)}
 \end{equation}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth,height=5.6cm,keepaspectratio]{images/plot_v3_wok_p_regler.png}
-\caption{Wurzelortskurve des offenen Regelkreises mit P-Regler (\texttt{rlocus(Fo\_P)}): Gesamtansicht (links) und dominanter Bereich (rechts).}
+\includegraphics[width=\textwidth,height=6.8cm,keepaspectratio]{images/plot_v3_wok_p_regler.png}
+\caption{Wurzelortskurve des offenen Regelkreises mit P-Regler (\texttt{rlocus(Fo\_P)}).}
 \label{fig:wok_p}
 \end{figure}
 
-\subsection{Simulation des nichtlinearen Systems (Sprung \texorpdfstring{$10^\circ \to 60^\circ$}{10 Grad auf 60 Grad}) und Fehleranalyse}
+\subsection{Simulation (Sprung \texorpdfstring{$10^\circ \to 60^\circ$}{10 Grad auf 60 Grad}) und Bewertung}
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth,height=5.6cm,keepaspectratio]{images/plot_v3_sim_p_regler.png}
-\caption{Verhalten des P-geregelten, nichtlinearen Systems (\texttt{DK\_V3\_PRegler.slx}) bei einem Sollwertsprung von $10^\circ$ auf $60^\circ$.}
+\includegraphics[width=\textwidth,height=6.8cm,keepaspectratio]{images/plot_v3_sim_p_regler.png}
+\caption{Sprungantwort $10^\circ \to 60^\circ$ und Motorspannung $U_{\text{Mot}}$ mit P-Regler (\texttt{DK\_V3\_PRegler.slx}).}
 \label{fig:sim_p}
 \end{figure}
 
 \begin{itemize}\setlength{\itemsep}{2pt}
-    \item \textbf{Erkannte Probleme:} Ohne Störgrößen (ohne Feder und Reibung) funktioniert der P-Regler wegen des Streckenintegrators gut. Mit den realen Nichtlinearitäten wird der Endwert $60^\circ$ jedoch \textbf{nicht erreicht}: Bei $K_{P,\text{opt}} = 0{,}1195\,\text{V/}^\circ$ bleibt die Klappe bereits bei $\phi_{\infty} \approx \textbf{36,4}^\circ$ stehen ($e_{\infty} \approx \textbf{23,6}^\circ$). Größere Verstärkungen verringern zwar die Regelabweichung ($K_P = 0{,}5\,\text{V/}^\circ \Rightarrow \phi_{\infty} = 55{,}7^\circ$; $K_P = 2{,}0\,\text{V/}^\circ \Rightarrow \phi_{\infty} = 58{,}9^\circ$), führen aber zu Überschwingen ($\phi_{\max} = 64{,}3^\circ$) und Oszillationen.
-    \item \textbf{Ursachen:} Der I-Anteil in der Strecke (Übergang von Drehzahl $\omega$ auf Winkel $\phi$) wirkt stationär nicht mehr gegen Momentenstörungen, da Notlauffeder ($M_F \approx 0{,}0276\,\text{Nm}$ bei $60^\circ$) und Reibung ($M_R = \pm 0{,}01\,\text{Nm}$) \emph{vor} diesem Integrator angreifen. Bei kleinen Regelabweichungen erzeugt der P-Regler eine zu kleine Motorspannung ($U_{\text{Mot}} = K_P \cdot e < 2{,}30\,\text{V}$), sodass kein effektives Beschleunigungsmoment mehr entsteht und der Motor stillsteht ($\omega = 0$).
-    \item \textbf{Welche anderen Regler kommen in Frage?} Um Störmomente stationär auszuregeln, wird zwingend ein \textbf{Regler mit I-Anteil} benötigt. Ein reiner I-Regler und auch ein PI-Regler sind an dieser $\text{IT}_2$-Strecke (Doppelpol $s_{P1,2} = 0$) laut WOK jedoch strukturell \textbf{instabil} bzw.\ stark schwingend (vgl.\ Tafelbild Seite~2). Erst ein \textbf{PID- bzw.\ realisierbarer $\text{PIDT}_1$-Regler} bringt zwei Nullstellen mit, die alle dominanten Pole zurück auf die stabile reelle Achse ziehen.
+    \item \textbf{Problem:} Mit Nichtlinearitäten bleibt die Klappe bei $K_{P,\text{opt}}$ bereits bei $\textbf{36,4}^\circ$ stehen ($e_{\infty} = \textbf{23,6}^\circ$). Hohe $K_P$ verringern $e_{\infty}$, verursachen aber Überschwingen ($\phi_{\max} = 64{,}3^\circ$ bei $K_P = 2$).
+    \item \textbf{Ursache:} Feder ($M_F \approx 0{,}0276\,\text{Nm} \Rightarrow U_{\text{halt}} \approx \textbf{2,3\,V}$) und Reibung ($\pm 0{,}01\,\text{Nm}$) greifen \emph{vor} dem Streckenintegrator an; bei kleinem $e$ reicht $U_{\text{Mot}} = K_P \cdot e$ nicht zum Weiterdrehen.
+    \item \textbf{Konsequenz:} Ein \textbf{I-Anteil} ist zwingend nötig. Da I- und PI-Regler an dieser $\text{IT}_2$-Strecke laut WOK instabil sind, wird ein \textbf{$\text{PIDT}_1$-Regler} eingesetzt.
 \end{itemize}
 
 \clearpage
 
 % ##############################################################################
-% SEITE 4: PIDT1-REGLER & VERSUCHSAUSWERTUNG (KAP. 2.3.2 & KAP. 3)
+% SEITE 4: PIDT1-REGLER AUSLEGUNG & WOK (KAP. 2.3.2)
 % ##############################################################################
 \section{\texorpdfstring{$\text{PIDT}_1$}{PIDT1}-Regler und Versuchsauswertung (Kap.~2.3.2 \& Kap.~3)}
-\vspace{-1.5mm}
-\subsection{Auslegung des \texorpdfstring{$\text{PIDT}_1$}{PIDT1}-Reglers über Nullstellenvorgabe}
-Ein idealer PID-Regler ist wegen des reinen Differenzierers nicht kausal realisierbar. Beim realen Simulink-$\text{PIDT}_1$-Regler wird der D-Anteil über eine kleine Zeitkonstante $T = 1/N = 0{,}001\,\text{s}$ gefiltert (Pol bei $-1000\,\text{s}^{-1}$ ohne Einfluss auf das dominante Verhalten). Mit den auf der reellen Achse gewählten Reglernullstellen $s_{N1} = -10\,\text{s}^{-1}$ und $s_{N2} = -30\,\text{s}^{-1}$ ($(s+10)(s+30) = s^2 + 40s + 300$) gilt:
-\begin{equation}
-    F_R(s) = K\left(1 + \frac{1}{T_N s} + \frac{T_V s}{T s + 1}\right) = K\,\frac{(T T_N + T_N T_V)s^2 + (T + T_N)s + 1}{T T_N s^2 + T_N s} \;\stackrel{!}{=}\; K\,\frac{Q\,(s+10)(s+30)}{T T_N s^2 + T_N s}
-\end{equation}
-Der Koeffizientenvergleich liefert $Q = \frac{1}{300}$, $T + T_N = \frac{40}{300} \Rightarrow T_N = \textbf{0,13233\,s} \approx 0{,}132\,\text{s}$ und $T T_N + T_N T_V = \frac{1}{300} \Rightarrow T_V = \textbf{0,02419\,s} \approx 0{,}024\,\text{s}$. In der WOK (Abbildung~\ref{fig:wok_pidt1}) treffen die aus $s_{P1,2} = 0$ startenden Äste bei $s = -16{,}4\,\text{s}^{-1}$ wieder auf die reelle Achse ($D = 1$ bei $K_{\text{WOK}} = \textbf{0,0695} \approx \textbf{0,07}$; Simulink-Block: $P = K$, $I = K/0{,}132$, $D = K\cdot 0{,}024$, $N = 1000$).
 
-\vspace{-1.5mm}
+\subsection{Parameterberechnung und Wurzelortskurve}
+Mit Filterzeitkonstante $T = 1/N = 0{,}001\,\text{s}$ und gewählten Nullstellen $s_{N1} = -10\,\text{s}^{-1}$, $s_{N2} = -30\,\text{s}^{-1}$:
+\begin{equation}
+    F_R(s) = K\,\frac{(T T_N + T_N T_V)s^2 + (T + T_N)s + 1}{T T_N s^2 + T_N s} \;\stackrel{!}{=}\; K\,\frac{Q\,(s^2 + 40s + 300)}{T T_N s^2 + T_N s}
+\end{equation}
+Koeffizientenvergleich ergibt:
+\begin{equation}
+    Q = \frac{1}{300}, \qquad T_N = \frac{40}{300} - T = \mathbf{0{,}1323\,\text{s}}, \qquad T_V = \frac{Q - T T_N}{T_N} = \mathbf{0{,}0242\,\text{s}}
+\end{equation}
+In der WOK (Abbildung~\ref{fig:wok_pidt1}) landen die dominanten Pole bei $s = -16{,}4\,\text{s}^{-1}$ ($D = 1$) für $K_{\text{WOK}} = \mathbf{0{,}0695 \approx 0{,}07}$ (Simulink-Block: $P = K$, $I = K/0{,}132$, $D = K \cdot 0{,}024$, $N = 1000$).
+
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth,height=2.9cm,keepaspectratio]{images/plot_v3_wok_pidt1_regler.png}
-\caption{Wurzelortskurve des offenen Regelkreises mit $\text{PIDT}_1$-Regler: Gesamtansicht (links) und dominanter Bereich um $s = -16{,}4\,\text{s}^{-1}$ (rechts).}
+\includegraphics[width=\textwidth,height=8.0cm,keepaspectratio]{images/plot_v3_wok_pidt1_regler.png}
+\caption{Wurzelortskurve des offenen Regelkreises mit $\text{PIDT}_1$-Regler: Gesamtansicht (links) und dominanter Bereich (rechts).}
 \label{fig:wok_pidt1}
 \end{figure}
 
-\vspace{-3mm}
-\subsection{Simulation, Führungsgrößenfilter, Anti-Windup und Stromanalyse (Kap.~3)}
-\vspace{-1.5mm}
+\subsection{Beobachtung ohne Vorfilter und Lösungsidee}
+\begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{Ohne Vorfilter ($K = 0{,}07$):} Starkes Überschwingen ($\approx 73{,}9^\circ$) und Oszillationen trotz reeller Pole. Selbst ohne Nichtlinearitäten bleibt das Überschwingen bestehen!
+    \item \textbf{Ursache:} Die langsame Reglernullstelle $s_{N1} = -10\,\text{s}^{-1}$ liegt näher am Ursprung als die Pole ($-16{,}4\,\text{s}^{-1}$) und wirkt im Führungspfad wie ein differenzierendes $\text{PD}$-Glied.
+    \item \textbf{Lösung:} Vorschalten eines \textbf{$\text{PT}_1$-Führungsgrößenfilters $\frac{1}{0{,}1s + 1}$} (Pol bei $-10\,\text{s}^{-1}$ kompensiert exakt $s_{N1}$) sowie \textbf{Anti-Windup (Clamping auf $[-1, +1]$)}.
+\end{itemize}
+
+\clearpage
+
+% ##############################################################################
+% SEITE 5: PIDT1-SIMULATION, VERSTÄRKUNGSVARIATION & ERKENNTNISSE (KAP. 3)
+% ##############################################################################
+\subsection{Simulationsergebnisse, Stromanalyse und Bewertung (Kap.~3)}
+
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth,height=3.2cm,keepaspectratio]{images/plot_v3_sim_pidt1_regler.png}
-\caption{Simulation von \texttt{DK\_V3\_PIDT1\_Regler.slx} ($10^\circ \to 60^\circ$): Vergleich $K = 0{,}07$ ohne Vorfilter vs.\ $K = 0{,}07$, $0{,}13$ und $1{,}00$ mit $\text{PT}_1$-Führungsgrößenfilter $\frac{1}{0{,}1s+1}$, Anti-Windup (Clamping) und $\pm 100\,\%$ PWM-Saturation ($\cdot 12\,\text{V}$).}
+\includegraphics[width=\textwidth,height=11.5cm,keepaspectratio]{images/plot_v3_sim_pidt1_regler.png}
+\caption{Simulation von \texttt{DK\_V3\_PIDT1\_Regler.slx} ($10^\circ \to 60^\circ$): Vergleich $K = 0{,}07$ ohne Vorfilter sowie $K = 0{,}07$, $0{,}13$ und $1{,}00$ mit $\text{PT}_1$-Führungsgrößenfilter, Anti-Windup und $\pm 100\,\%$ PWM ($\cdot 12\,\text{V}$).}
 \label{fig:sim_pidt1}
 \end{figure}
 
-\vspace{-2mm}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{0.5pt}
-    \item \textbf{Beobachtung bei $K = 0{,}07$ ohne Vorfilter (warum nicht optimal?):}
-    In der Simulation treten deutliches \textbf{Überschwingen} ($73{,}9^\circ$) und leichte \textbf{Oszillationen} auf. Nimmt man die Nichtlinearitäten heraus, verschwinden die Oszillationen, das Überschwingen bleibt jedoch bestehen! \textbf{Ursache:} Bei $K = 0{,}07$ liegen alle geschlossenen Pole auf der reellen Achse (Reihenschaltung aus $\text{PD}$- und $\text{PT}_1$-Gliedern, vgl.\ Tafelbild Seite~3). Die langsame Reglernullstelle $s_{N1} = -10\,\text{s}^{-1}$ wirkt im Führungspfad jedoch wie ein differenzierendes $\text{PD}$-Glied $(0{,}1\,s + 1)$, das beim Sollwertsprung das Überschwingen erzwingt.
-    \item \textbf{Lösung durch $\text{PT}_1$-Führungsgrößenfilter $\frac{1}{0{,}1\,s + 1}$ und Anti-Windup:}
-    Ein vorgeschaltetes $\text{PT}_1$-Führungsgrößenfilter $F_{\text{Filter}}(s) = \frac{1}{0{,}1\,s + 1}$ (Pol bei $-10\,\text{s}^{-1}$) kompensiert exakt die Reglernullstelle $s_{N1} = -10\,\text{s}^{-1}$ (\textbf{Pol-/Nullstellenkompensation}), während \textbf{Anti-Windup (Clamping auf $[-1, +1]$)} ein Überladen des Integrators verhindert. Ohne Nichtlinearitäten verschwindet das Überschwingen komplett; mit Nichtlinearitäten verbleibt bei $\textbf{K = 0,07}$ nur ein minimales Überschwingen von ca.\ $\textbf{0,37}^\circ \approx \textbf{0,4}^\circ$ bei sanftem Stromverlauf ($I \ge 0{,}74\,\text{A}$, kein negativer Bremsstrom).
-    \item \textbf{Verstärkungsvariation ($K = 0{,}13$ vs.\ $K = 1{,}00$) und kritischer Stromverlauf:}
-    Mit $\textbf{K = 0,13}$ sinkt das Überschwingen auf $\textbf{0,22}^\circ \approx \textbf{0,2}^\circ$ (alle Anforderungen $< 0{,}5^\circ$ bzw.\ $< 0{,}25^\circ$ erfüllt). Bei $\textbf{K = 1,00}$ wird der Fehler zwar $\le \textbf{0,01}^\circ$ (ein Hundertstel Grad), jedoch ist der \textbf{Stromverlauf kritisch}: Viele steile Flankenwechsel und starker \textbf{negativer Strom zum Bremsen} ($-1{,}2\,\text{A}$ bzw.\ $-4{,}2\,\text{A}$) belasten das Getriebe stark und erzeugen hohe Verluste ($P_V = I^2 R \Rightarrow$ Wärme/Verschleiß).
+\begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{$K = 0{,}07$ mit $\text{PT}_1$-Filter + Anti-Windup:} Überschwingen sinkt auf nur $\textbf{0,37}^\circ \approx \textbf{0,4}^\circ$ bei sehr sanftem Stromverlauf ($I \ge 0{,}74\,\text{A}$, kein negativer Bremsstrom).
+    \item \textbf{$K = 0{,}13$ (Optimum):} Noch genauer (Überschwingen $\textbf{0,22}^\circ$, Endwert $60{,}19^\circ$); alle Anforderungen ($< 0{,}5^\circ$ Überschwingen, $< 0{,}25^\circ$ Fehler, $< 100\,\text{ms}$) werden sauber erfüllt.
+    \item \textbf{$K = 1{,}00$ (kritischer Strom):} Winkelfehler zwar $\le \textbf{0,01}^\circ$, aber steile Flankenwechsel mit \textbf{negativem Bremsstrom} ($-1{,}2\,\text{A}$) $\Rightarrow$ hohe Getriebebelastung, $I^2R$-Wärmeverluste und Verschleiß.
 \end{itemize}
-\normalsize
 
-\begin{tcolorbox}[title={\textbf{Gewonnene Erkenntnisse (1 bis 3 Sätze)}}, coltitle=white, colbacktitle=primaryBlue, top=0.8mm, bottom=0.8mm]
-\footnotesize Da die Wurzelortskurve nur das lineare System abbildet, müssen starke Nichtlinearitäten (Notlauffeder, Reibung) für den Entwurf zunächst ausgeblendet und durch einen Regler mit I-Anteil ($\text{PIDT}_1$) sowie eine $\pm 100\,\%$-PWM-Begrenzung ($\cdot 12\,\text{V}$) mit Anti-Windup beherrscht werden. Das durch die langsame Reglernullstelle ($s_{N1} = -10\,\text{s}^{-1}$) verursachte Überschwingen lässt sich durch ein $\text{PT}_1$-Führungsgrößenfilter ($\frac{1}{0{,}1s+1}$) gezielt kompensieren, wobei eine moderate Verstärkung ($K \approx 0{,}07\dots 0{,}13$) gewählt werden muss, da zu hohe Verstärkungen ($K = 1$) trotz exzellenter Winkelgenauigkeit zu zerstörerischen Stromflankenwechseln, negativen Bremsströmen und hohem thermisch-mechanischem Verschleiß führen.
+\vspace{2mm}
+\begin{tcolorbox}[title={\textbf{Gewonnene Erkenntnisse (1 bis 3 Sätze)}}, coltitle=white, colbacktitle=primaryBlue]
+Nichtlinearitäten (Notlauffeder, Reibung) verhindern beim P-Regler das Erreichen des Sollwerts und erfordern einen $\text{PIDT}_1$-Regler mit $\pm 100\,\%$-PWM-Begrenzung ($\cdot 12\,\text{V}$) und Anti-Windup. Ein $\text{PT}_1$-Führungsgrößenfilter ($\frac{1}{0{,}1s+1}$) kompensiert die überschwingtreibende Reglernullstelle ($-10\,\text{s}^{-1}$), wobei eine moderate Verstärkung ($K \approx 0{,}07\dots 0{,}13$) gewählt werden muss, um kritische Stromflankenwechsel, negative Bremsströme und Getriebeverschleiß zu vermeiden.
 \end{tcolorbox}
 
 \clearpage
 
 % ##############################################################################
-% SEITE 5: BEANTWORTUNG DER TESTFRAGEN (KAP. 4)
+% SEITE 6: TESTFRAGEN TEIL 1 (KAP. 4)
 % ##############################################################################
 \section{Beantwortung der Testfragen (Kap.~4)}
-\vspace{-2mm}
-\subsection{Wurzelortskurve und MATLAB-Befehle für \texorpdfstring{$s_{P1} = s_{P2} = 0;\; s_{P3} = -3;\; s_{N1} = -1$}{sP1=sP2=0, sP3=-3, sN1=-1}}
-\begin{minipage}[c]{0.55\textwidth}
-    \footnotesize
-    \textbf{Konstruktion der WOK (nach WOK-Hilfsregeln):}
-    \begin{itemize}\setlength{\itemsep}{1pt}
-        \item \textbf{Reelle Achse (Regel 6):} Eine ungerade Anzahl von Polen + Nullstellen rechts auf der Achse liegt nur für $s \in [-3, -1]$ vor (2 Pole bei $0$ + 1 Nullstelle bei $-1 \Rightarrow 3$). Somit wandert $s_{P3} = -3$ auf der reellen Achse direkt in die endliche Nullstelle $s_{N1} = -1$ (Regel 2).
-        \item \textbf{Asymptoten ($n - m = 3 - 1 = 2$, Regel 3 \& 4):} Winkel $\varphi_k = \frac{(2k-1)\cdot 180^\circ}{3-1} = \pm 90^\circ$; Wurzelschwerpunkt auf der reellen Achse: $s_W = \frac{(0 + 0 - 3) - (-1)}{3 - 1} = \frac{-2}{2} = -1$. Die beiden im Doppelpol $s_{P1,2} = 0$ startenden Äste verzweigen sofort symmetrisch ins Komplexe und streben entlang der Vertikalen $s_W = -1$ nach $\pm j\infty$.
-    \end{itemize}
-    \textbf{Zugehörige MATLAB-Befehle:}
-\begin{lstlisting}[style=matlabstyle]
-Fo = tf([1 1], [1 3 0 0]);     % Variante 1: (s+1)/(s^3 + 3*s^2)
-% Fo = zpk([-1], [0 0 -3], 1); % Variante 2: Pol-/Nullstellenform
-rlocus(Fo); grid on;
-\end{lstlisting}
-\end{minipage}\hfill
-\begin{minipage}[c]{0.42\textwidth}
-    \centering
-    \includegraphics[width=\textwidth,height=3.6cm,keepaspectratio]{images/plot_v3_testfrage_wok.png}
-    \captionof{figure}{WOK für $s_{P1,2}=0$, $s_{P3}=-3$, $s_{N1}=-1$.}
-    \label{fig:test_wok}
-\end{minipage}
 
-\vspace{-2mm}
-\subsection{Bedeutung von Pol- und Nullstellen sowie Pol-/Nullstellenkompensation}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{1pt}
-    \item \textbf{Bedeutung von Polstellen ($N(s) = 0$):} Bestimmen die \textbf{Stabilität} und die Zeitkonstanten bzw.\ Eigenfrequenzen der freien Eigenbewegungen $e^{s_{Pi} t}$. Es gilt: $\operatorname{Re}\{s_{Pi}\} < 0$ (stabil, klingt umso schneller ab, je weiter links), $\operatorname{Re}\{s_{Pi}\} = 0$ (grenzstabil), $\operatorname{Re}\{s_{Pi}\} > 0$ (instabil); $\operatorname{Im}\{s_{Pi}\} \neq 0$ kennzeichnet schwingungsfähige konjugiert-komplexe Polpaare.
-    \item \textbf{Bedeutung von Nullstellen ($Z(s) = 0$):} Bestimmen die Anregungsstärke (Gewichtung) der Eigenmoden im Zeitsignal (differenzierender Phasenvorhalt, der bei langsamen Nullstellen wie $s_{N1} = -10\,\text{s}^{-1}$ zu Überschwingen führt) und bilden in der Wurzelortskurve die \textbf{Endpunkte (Attraktoren)}, zu denen $m$ Äste der geschlossenen Regelkreispole für $K \to \infty$ hinwandern.
-    \item \textbf{Pol-/Nullstellenkompensation:} Gezieltes Platzieren einer Nullstelle auf einem langsamen, stabilen Pol (oder umgekehrt eines Filterpols $s_{P,\text{Filter}} = -10\,\text{s}^{-1}$ im $\text{PT}_1$-Führungsgrößenfilter $\frac{1}{0{,}1s+1}$ exakt auf der langsamen Reglernullstelle $s_{N1} = -10\,\text{s}^{-1}$), sodass sich beide Linearfaktoren in der Übertragungsfunktion herauskürzen. Darf niemals bei instabilen Polen ($\operatorname{Re}\{s_P\} \ge 0$) angewendet werden!
+\subsection{WOK und MATLAB-Befehle für \texorpdfstring{$s_{P1} = s_{P2} = 0;\; s_{P3} = -3;\; s_{N1} = -1$}{sP1=sP2=0, sP3=-3, sN1=-1}}
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Reelle Achse:} Ungerade Pol-/Nullstellenanzahl rechts nur auf $[-3, -1]$ $\Rightarrow$ $s_{P3} = -3$ wandert nach $s_{N1} = -1$.
+    \item \textbf{Asymptoten ($n - m = 2$):} Winkel $\varphi = \pm 90^\circ$, Schwerpunkt $s_W = \frac{(0 + 0 - 3) - (-1)}{2} = \mathbf{-1}$. Die Doppelpole bei $0$ laufen symmetrisch entlang $\sigma = -1$ nach $\pm j\infty$.
 \end{itemize}
 
-\vspace{-2mm}
-\subsection{Pole, Nullstellen und Sprungantwort von \texorpdfstring{$\text{PT}_1$-, $\text{PD}$- und $\text{PDT}_1$-Glied}{PT1-, PD- und PDT1-Glied}}
+\begin{lstlisting}[style=matlabstyle]
+Fo = tf([1 1], [1 3 0 0]);      % Alternativ: Fo = zpk([-1], [0 0 -3], 1);
+rlocus(Fo); grid on;
+\end{lstlisting}
+
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth,height=3.5cm,keepaspectratio]{images/plot_v3_testfrage_glieder.png}
-\caption{Pol-/Nullstellenpläne (oben) und zugehörige Sprungantworten $h(t)$ (unten) von $\text{PT}_1$-, idealem $\text{PD}$- und realem $\text{PDT}_1$-Glied.}
+\includegraphics[width=0.72\textwidth,height=7.8cm,keepaspectratio]{images/plot_v3_testfrage_wok.png}
+\caption{Wurzelortskurve für $s_{P1,2} = 0$, $s_{P3} = -3$ und $s_{N1} = -1$.}
+\label{fig:test_wok}
+\end{figure}
+
+\subsection{Bedeutung von Polen/Nullstellen \& Pol-/Nullstellenkompensation}
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Polstellen ($N(s) = 0$):} Bestimmen Stabilität ($\operatorname{Re}\{s_P\} < 0$ stabil, $= 0$ grenzstabil, $> 0$ instabil), Schnelligkeit ($\tau = 1/|\sigma|$) und Schwingungsneigung ($\operatorname{Im}\{s_P\} \neq 0$).
+    \item \textbf{Nullstellen ($Z(s) = 0$):} Bestimmen die Gewichtung der Eigenmoden (differenzierender Vorhalt / Überschwingen) und bilden in der WOK die Endpunkte für $K \to \infty$.
+    \item \textbf{Pol-/Nullstellenkompensation:} Gezieltes Kürzen eines langsamen, stabilen Pols durch eine Nullstelle (oder einer langsamen Nullstelle wie $-10\,\text{s}^{-1}$ durch ein $\text{PT}_1$-Vorfilter $\frac{1}{0{,}1s+1}$). Niemals bei instabilen Polen anwenden!
+\end{itemize}
+
+\clearpage
+
+% ##############################################################################
+% SEITE 7: TESTFRAGEN TEIL 2 (KAP. 4)
+% ##############################################################################
+\subsection{Pole, Nullstellen und Sprungantwort von \texorpdfstring{$\text{PT}_1$-, $\text{PD}$- und $\text{PDT}_1$-Glied}{PT1-, PD- und PDT1-Glied}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=11.0cm,keepaspectratio]{images/plot_v3_testfrage_glieder.png}
+\caption{Pol-/Nullstellenpläne (oben) und Sprungantworten $h(t)$ (unten) von $\text{PT}_1$-, idealem $\text{PD}$- und realem $\text{PDT}_1$-Glied.}
 \label{fig:test_glieder}
 \end{figure}
 
-\vspace{-3mm}
+\vspace{3mm}
 \subsection{Bestimmung von \texorpdfstring{$T_N$ und $T_V$}{TN und TV} eines \texorpdfstring{$\text{PIDT}_1$}{PIDT1}-Reglers aus vorgegebenen Nullstellen}
-\footnotesize
-Man bringt die Übertragungsfunktion des $\text{PIDT}_1$-Reglers auf den Hauptnenner $F_R(s) = K\,\frac{(T T_N + T_N T_V)s^2 + (T + T_N)s + 1}{T T_N s^2 + T_N s}$ und setzt das Zählerpolynom mit dem normierten Wunschpolynom der beiden Nullstellen $Q\,(s - s_{N1})(s - s_{N2}) = Q\,\big(s^2 - (s_{N1}+s_{N2})s + s_{N1} s_{N2}\big)$ gleich. Bei fest gewählter kleiner Filterzeitkonstante $T$ (z.B.\ $1\,\text{ms}$) liefert der Koeffizientenvergleich nacheinander: 1.~$Q = \frac{1}{s_{N1} s_{N2}}$ (aus $s^0$), 2.~$T_N = -Q\,(s_{N1}+s_{N2}) - T$ (aus $s^1$) und 3.~$T_V = \frac{Q - T\cdot T_N}{T_N}$ (aus $s^2$).
+Übertragungsfunktion auf Hauptnenner bringen und Zähler mit dem normierten Wunschpolynom $Q\,(s - s_{N1})(s - s_{N2})$ vergleichen:
+\begin{equation}
+    (T T_N + T_N T_V)\,s^2 + (T + T_N)\,s + 1 \;\stackrel{!}{=}\; Q\,\Bigl(s^2 - (s_{N1} + s_{N2})\,s + s_{N1} s_{N2}\Bigr)
+\end{equation}
+Bei fest gewählter kleiner Filterzeitkonstante $T$ (z.B.\ $1\,\text{ms}$) liefert der Koeffizientenvergleich direkt:
+\begin{enumerate}\setlength{\itemsep}{2pt}
+    \item \textbf{Aus $s^0$:} $Q = \dfrac{1}{s_{N1} \cdot s_{N2}}$
+    \item \textbf{Aus $s^1$:} $T + T_N = -Q\,(s_{N1} + s_{N2}) \;\Longrightarrow\; T_N = -Q\,(s_{N1} + s_{N2}) - T$
+    \item \textbf{Aus $s^2$:} $T T_N + T_N T_V = Q \;\Longrightarrow\; T_V = \dfrac{Q - T \cdot T_N}{T_N}$
+\end{enumerate}
 
 \label{doc:lastpage}
 \end{document}
