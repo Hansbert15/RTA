@@ -21,6 +21,8 @@
 \usepackage{float}
 \usepackage{tcolorbox}
 \tcbuselibrary{skins,breakable}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
 \usepackage{caption}
 \usepackage{listings}
 \usepackage{hyperref}
@@ -200,7 +202,7 @@ Teilnehmer:\,\underline{\makebox[5.6cm][l]{\strut\hspace{1.5mm}\textbf{Johannes 
 % ##############################################################################
 \section{Grundlagen und Vorbereitung}
 
-\subsection{Anforderungen an die Lageregelung (Kap.~1.3)}
+\subsection{Anforderungen an die Lageregelung}
 \begin{itemize}\setlength{\itemsep}{2pt}
     \item \textbf{Genauigkeit:} Stationär exakt ($e_{\infty} \le \textbf{0,25}^\circ$) für präzisen Luftmassenstrom.
     \item \textbf{Überschwingen:} Maximal $\textbf{0,5}^\circ$ ($D \ge 1$) zum Schutz der mechanischen Anschläge ($0^\circ / 90^\circ$) und gegen Haftreibungs-Effekte.
@@ -211,11 +213,11 @@ Teilnehmer:\,\underline{\makebox[5.6cm][l]{\strut\hspace{1.5mm}\textbf{Johannes 
 \begin{table}[H]
 \centering
 \footnotesize
-\caption{Wichtigste Kennwerte aus Versuch V2 (\texttt{EI7\_V2.slx}) und V3-Muster (\texttt{TF\_DK.m} / \texttt{DK\_V3.slx}).}
+\caption{Wichtigste Kennwerte aus Versuch V2 und V3-Muster.}
 \label{tab:v2_parameter}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lll@{}}
 \toprule
-\textbf{Größe} & \textbf{Finales V2-Modell (\texttt{EI7\_V2.slx})} & \textbf{V3-Laborvorlage (\texttt{TF\_DK.m})} \\
+\textbf{Größe} & \textbf{V2-Modell} & \textbf{V3-Laborvorlage} \\
 \midrule
 \textbf{Ankerkreis ($R_A, T_{\text{el}}$)} & $1/R_A = 0{,}4\,\text{A/V}$, $T_{\text{el}} = 0{,}625\,\text{ms}$ & $1/R_A = 0{,}4\,\text{A/V}$ ($2{,}5\,\Omega$), $T_{\text{el}} = 0{,}6\,\text{ms}$ \\
 \textbf{Motor / EMK} & $k_{\text{Mot}} = 0{,}027\,\text{Nm/A}$, $k_{\text{EMK}} = 0{,}030\,\text{Vs/rad}$ & $F_2 = F_4 = 0{,}03\,\text{Nm/A}$ (bzw.\ $\text{Vs/rad}$) \\
@@ -225,19 +227,148 @@ Teilnehmer:\,\underline{\makebox[5.6cm][l]{\strut\hspace{1.5mm}\textbf{Johannes 
 \end{tabular*}
 \end{table}
 
-\subsection{Lineare Strecke (\texttt{TF\_DK\_Stud.m}) und Simulink-Modell}
+\subsection{Lineare Strecke und Simulink-Modell}
 Für den WOK-Entwurf werden Feder und Reibung vernachlässigt. In Simulink folgt nach dem Regler die PWM-Begrenzung (\texttt{+-100\%} $\triangleq [-1, +1]$) und die Batteriespannung (\texttt{Batt = 12\,V}):
-\begin{lstlisting}[style=matlabstyle]
-F1 = tf([0.4], [0.0006 1]);  F2 = 0.03;  F3 = tf([1], [8e-6 0]);   % Anker, Moment, Mechanik
-F1234  = feedback(F1 * F2 * F3, 0.03);                             % Gegen-EMK F4 = 0.03
-F5     = tf([0.05 * 180/pi], [1 0]);                               % (in TF_DK.m * 12 fuer PWM)
-F12345 = F1234 * F5;                                               % Pole: 0; -46,3; -1620,4 s^-1
-\end{lstlisting}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth,height=7.0cm,keepaspectratio]{images/plot_v3_simulink_blockschaltbild.png}
-\caption{Simulink-Regelkreis \texttt{DK\_V3\_PIDT1\_Regler.slx} mit $\text{PT}_1$-Vorfilter $\frac{1}{0{,}1s+1}$, $\text{PIDT}_1$-Regler (Anti-Windup), $\pm 100\,\%$ PWM-Saturation und \texttt{Batt = 12}.}
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    >=Stealth,
+    font=\sffamily\scriptsize,
+    line width=0.7pt,
+    blk/.style={draw=black, fill=white, rectangle, minimum height=9.5mm, minimum width=12mm, align=center},
+    sum/.style={draw=black, fill=white, circle, minimum size=6.2mm, inner sep=0pt},
+    gain/.style={draw=black, fill=white, regular polygon, regular polygon sides=3, shape border rotate=-90, inner sep=0pt, minimum size=11mm},
+    lbl/.style={font=\sffamily\scriptsize, align=center, inner sep=1pt}
+]
+    % --- 1. WinkelSprung (Step-Block mit echtem Sprung-Symbol) ---
+    \node[blk, minimum width=10mm, minimum height=9mm] (step) at (0,0) {};
+    \draw[line width=0.8pt] ($(step.south west)+(2mm,2.2mm)$) -- ($(step.center)+(0,-2.3mm)$) -- ($(step.center)+(0,2.3mm)$) -- ($(step.north east)+(-2mm,-2.2mm)$);
+    \node[lbl, below=1.2mm of step] {WinkelSprung\\[-1pt]{\tiny ($10^\circ\!\to\!60^\circ$)}};
+
+    % --- 2. Führungsgrößenfilter ---
+    \node[blk, minimum width=17mm, right=7mm of step] (filt) {$\dfrac{1}{0{,}1s+1}$};
+    \node[lbl, below=1.2mm of filt] {Führungsgrößen-\\[-1pt]filter};
+
+    % --- 3. Summationspunkt 1 ---
+    \node[sum, right=6mm of filt] (sum1) {};
+    \node[font=\tiny\bfseries] at ($(sum1.west)+(1.6mm,0)$) {$+$};
+    \node[font=\tiny\bfseries] at ($(sum1.south)+(0,1.6mm)$) {$-$};
+
+    % --- 4. PIDT1-Regler mit Anti-Windup-Symbol ---
+    \node[blk, minimum width=13mm, right=5.5mm of sum1] (pid) {PID(s)};
+    \draw[line width=0.55pt] ($(pid.north east)+(-3.2mm,-2.6mm)$) -- ++(0.9mm,0) -- ++(1.1mm,1.4mm) -- ++(0.9mm,0);
+    \node[lbl, below=1.2mm of pid] {$\text{PIDT}_1$\\[-1pt]{\tiny (Anti-Windup)}};
+
+    % --- 5. Saturation +-100% (mit echter Sättigungskennlinie) ---
+    \node[blk, minimum width=10mm, minimum height=9mm, right=5.5mm of pid] (sat) {};
+    \draw[gray!70, line width=0.4pt] ($(sat.west)+(1.2mm,0)$) -- ($(sat.east)+(-1.2mm,0)$);
+    \draw[gray!70, line width=0.4pt] ($(sat.south)+(0,1.2mm)$) -- ($(sat.north)+(0,-1.2mm)$);
+    \draw[line width=0.85pt] ($(sat.south west)+(1.6mm,2.0mm)$) -- ($(sat.center)+(-1.8mm,-2.5mm)$) -- ($(sat.center)+(1.8mm,2.5mm)$) -- ($(sat.north east)+(-1.6mm,-2.0mm)$);
+    \node[lbl, below=1.2mm of sat] {$\pm 100\,\%$\\[-1pt]{\tiny $[-1,+1]$}};
+
+    % --- 6. Batt = 12 V (Gain-Dreieck) ---
+    \coordinate (batt_in) at ($(sat.east)+(5.5mm,0)$);
+    \draw[fill=white] (batt_in) ++(0,5.2mm) -- ++(0,-10.4mm) -- ++(10mm,5.2mm) -- cycle;
+    \node[font=\sffamily\scriptsize\bfseries] at ($(batt_in)+(3.6mm,0)$) {12};
+    \coordinate (batt_out) at ($(batt_in)+(10mm,0)$);
+    \node[lbl] at ($(batt_in)+(5mm,-7.6mm)$) {Batt [V]};
+
+    % --- 7. Summationspunkt U_eff ---
+    \node[sum, right=5.5mm of batt_out] (sum2) {};
+    \node[font=\tiny\bfseries] at ($(sum2.west)+(1.6mm,0)$) {$+$};
+    \node[font=\tiny\bfseries] at ($(sum2.south)+(0,1.6mm)$) {$-$};
+    \node[lbl, above=1mm of sum2] {$U_{\text{eff}}$};
+
+    % --- 8. Ankerkreis I_Mot ---
+    \node[blk, minimum width=19mm, right=5.5mm of sum2] (imot) {$\dfrac{0{,}4}{0{,}0006s+1}$};
+    \node[lbl, below=1.2mm of imot] {$I_{\text{Mot}}$ [A]};
+
+    % --- 9. Motorkonstante Torque ---
+    \coordinate (torq_in) at ($(imot.east)+(5.5mm,0)$);
+    \draw[fill=white] (torq_in) ++(0,5.2mm) -- ++(0,-10.4mm) -- ++(11mm,5.2mm) -- cycle;
+    \node[font=\sffamily\tiny\bfseries] at ($(torq_in)+(4.0mm,0)$) {0.03};
+    \coordinate (torq_out) at ($(torq_in)+(11mm,0)$);
+    \node[lbl] at ($(torq_in)+(5.5mm,-7.6mm)$) {Torque [Nm]};
+
+    % --- 10. Summationspunkt Mechanik (3 Eingänge: + - -) ---
+    \node[sum, right=5.5mm of torq_out] (sum3) {};
+    \node[font=\tiny\bfseries] at ($(sum3.west)+(1.5mm,0)$) {$+$};
+    \node[font=\tiny\bfseries] at ($(sum3.north)+(0,-1.5mm)$) {$-$};
+    \node[font=\tiny\bfseries] at ($(sum3.south)+(0,1.5mm)$) {$-$};
+
+    % --- 11. Trägheit w in [rad/s] ---
+    \node[blk, minimum width=17mm, right=5.5mm of sum3] (mech) {$\dfrac{1}{8\!\cdot\!10^{-6}s}$};
+    \node[lbl, below=1.2mm of mech] {$\omega$ [rad/s]};
+
+    % --- 12. Integrator Pos_mot ---
+    \node[blk, minimum width=11mm, right=6.5mm of mech] (intpos) {$\dfrac{1}{s}$};
+    \node[lbl, below=1.2mm of intpos] {$\text{Pos}_{\text{mot}}$\\[-1pt]{[rad]}};
+
+    % --- 13. Getriebe 0.05 ---
+    \coordinate (gear_in) at ($(intpos.east)+(5.5mm,0)$);
+    \draw[fill=white] (gear_in) ++(0,5.2mm) -- ++(0,-10.4mm) -- ++(11mm,5.2mm) -- cycle;
+    \node[font=\sffamily\tiny\bfseries] at ($(gear_in)+(4.0mm,0)$) {0.05};
+    \coordinate (gear_out) at ($(gear_in)+(11mm,0)$);
+    \node[lbl] at ($(gear_in)+(5.5mm,-7.6mm)$) {Getriebe};
+
+    % --- 14. Umrechnung rad -> deg (180/pi) ---
+    \coordinate (deg_in) at ($(gear_out)+(5.5mm,0)$);
+    \draw[fill=white] (deg_in) ++(0,5.2mm) -- ++(0,-10.4mm) -- ++(12mm,5.2mm) -- cycle;
+    \node[font=\sffamily\tiny\bfseries] at ($(deg_in)+(4.5mm,0)$) {$180/\pi$};
+    \coordinate (deg_out) at ($(deg_in)+(12mm,0)$);
+    \node[lbl] at ($(deg_in)+(6mm,-7.6mm)$) {$\text{Pos}_{\text{thr}}$ [$^\circ$]};
+
+    % --- Vorwärtspfad-Pfeile ---
+    \draw[->] (step.east) -- (filt.west);
+    \draw[->] (filt.east) -- (sum1.west);
+    \draw[->] (sum1.east) -- (pid.west);
+    \draw[->] (pid.east) -- (sat.west);
+    \draw[->] (sat.east) -- (batt_in);
+    \draw[->] (batt_out) -- (sum2.west);
+    \draw[->] (sum2.east) -- (imot.west);
+    \draw[->] (imot.east) -- (torq_in);
+    \draw[->] (torq_out) -- (sum3.west);
+    \draw[->] (sum3.east) -- (mech.west);
+    \draw[->] (mech.east) -- (intpos.west);
+    \draw[->] (intpos.east) -- (gear_in);
+    \draw[->] (gear_out) -- (deg_in);
+    \draw (deg_out) -- ++(6mm,0) coordinate (y_end);
+
+    % --- Rückführung 1: Limp-home spring (oben, 1-D LUT) ---
+    \node[blk, minimum width=12mm, minimum height=10mm, above=9.5mm of mech] (spring) {};
+    \node[font=\sffamily\tiny] at ($(spring.north)+(0,-2.0mm)$) {1-D LUT};
+    \draw[line width=0.65pt] ($(spring.south west)+(2mm,1.8mm)$) -- ++(3.5mm,0.4mm) -- ++(0.6mm,2.6mm) -- ++(3.9mm,0.6mm);
+    \node[lbl, above=0.8mm of spring] {Limp-home spring [Nm]};
+    \fill (y_end) circle (1.2pt);
+    \draw[->] (y_end) |- (spring.east);
+    \draw[->] (spring.west) -| (sum3.north);
+
+    % --- Rückführung 2: Friction (unten, 1-D LUT) ---
+    \node[blk, minimum width=12mm, minimum height=10mm, below=12mm of mech] (fric) {};
+    \node[font=\sffamily\tiny] at ($(fric.north)+(0,-2.0mm)$) {1-D LUT};
+    \draw[line width=0.65pt] ($(fric.south west)+(2mm,1.8mm)$) -- ++(3.4mm,0) -- ++(1.2mm,3.4mm) -- ++(3.4mm,0);
+    \node[lbl, below=0.8mm of fric] {Friction [Nm]};
+    \coordinate (w_tap) at ($(mech.east)+(3.2mm,0)$);
+    \fill (w_tap) circle (1.2pt);
+    \draw[->] (w_tap) |- (fric.east);
+    \draw[->] (fric.west) -| (sum3.south);
+
+    % --- Rückführung 3: Gegen-EMK (0.03, links zeigend) ---
+    \coordinate (emf_in) at ($(torq_out)+(0,-25.5mm)$);
+    \draw[fill=white] (emf_in) ++(0,5.2mm) -- ++(0,-10.4mm) -- ++(-11mm,5.2mm) -- cycle;
+    \node[font=\sffamily\tiny\bfseries] at ($(emf_in)+(-4.0mm,0)$) {0.03};
+    \coordinate (emf_out) at ($(emf_in)+(-11mm,0)$);
+    \node[lbl] at ($(emf_in)+(-5.5mm,-7.2mm)$) {EMF [V]};
+    \draw[->] (w_tap) |- (emf_in);
+    \draw[->] (emf_out) -| (sum2.south);
+
+    % --- Äußere Lageregelkreis-Rückführung (Pos_thr -> sum1) ---
+    \draw[->] (y_end) -- ++(0,-34.5mm) -| (sum1.south);
+\end{tikzpicture}%
+}
+\caption{Simulink-Regelkreis \texttt{DK\_V3\_PIDT1\_Regler.slx} mit Sprung ($10^\circ \to 60^\circ$), $\text{PT}_1$-Führungsgrößenfilter $\frac{1}{0{,}1s+1}$, $\text{PIDT}_1$-Regler (Anti-Windup), $\pm 100\,\%$ PWM-Saturation und \texttt{Batt = 12\,V}.}
 \label{fig:simulink_v3}
 \end{figure}
 
@@ -246,7 +377,7 @@ F12345 = F1234 * F5;                                               % Pole: 0; -4
 % ##############################################################################
 % SEITE 3: REGELKREIS MIT P-REGLER (KAP. 2.3 & 2.3.1)
 % ##############################################################################
-\section{Regelkreis mit P-Regler (Kap.~2.3 \& 2.3.1)}
+\section{Regelkreis mit P-Regler}
 
 \subsection{Wurzelortskurve und optimale Verstärkung}
 Die dominanten Pole ($0$ und $-46{,}3\,\text{s}^{-1}$) treffen sich im Verzweigungspunkt $s_{1,2} = \textbf{-23,0\,s}^{-1}$ ($D = 1$, schnellstes Einschwingen ohne Oszillationen):
@@ -280,7 +411,7 @@ Die dominanten Pole ($0$ und $-46{,}3\,\text{s}^{-1}$) treffen sich im Verzweigu
 % ##############################################################################
 % SEITE 4: PIDT1-REGLER AUSLEGUNG & WOK (KAP. 2.3.2)
 % ##############################################################################
-\section{\texorpdfstring{$\text{PIDT}_1$}{PIDT1}-Regler und Versuchsauswertung (Kap.~2.3.2 \& Kap.~3)}
+\section{\texorpdfstring{$\text{PIDT}_1$}{PIDT1}-Regler und Versuchsauswertung}
 
 \subsection{Parameterberechnung und Wurzelortskurve}
 Mit Filterzeitkonstante $T = 1/N = 0{,}001\,\text{s}$ und gewählten Nullstellen $s_{N1} = -10\,\text{s}^{-1}$, $s_{N2} = -30\,\text{s}^{-1}$:
@@ -328,8 +459,8 @@ In der WOK (Abbildung~\ref{fig:wok_pidt1}) landen die dominanten Pole bei $s = -
 \end{itemize}
 
 \vspace{2mm}
-\begin{tcolorbox}[title={\textbf{Gewonnene Erkenntnisse (1 bis 3 Sätze)}}, coltitle=white, colbacktitle=primaryBlue]
-Nichtlinearitäten (Notlauffeder, Reibung) verhindern beim P-Regler das Erreichen des Sollwerts und erfordern einen $\text{PIDT}_1$-Regler mit $\pm 100\,\%$-PWM-Begrenzung ($\cdot 12\,\text{V}$) und Anti-Windup. Ein $\text{PT}_1$-Führungsgrößenfilter ($\frac{1}{0{,}1s+1}$) kompensiert die überschwingtreibende Reglernullstelle ($-10\,\text{s}^{-1}$), wobei eine moderate Verstärkung ($K \approx 0{,}07\dots 0{,}13$) gewählt werden muss, um kritische Stromflankenwechsel, negative Bremsströme und Getriebeverschleiß zu vermeiden.
+\begin{tcolorbox}[title={\textbf{Erkenntnisse}}, coltitle=white, colbacktitle=primaryBlue]
+Nichtlinearitäten (Notlauffeder, Reibung) verhindern beim P-Regler das Erreichen des Sollwerts und erfordern einen $\text{PIDT}_1$-Regler mit  Anti-Windup. Ein $\text{PT}_1$-Führungsgrößenfilter ($\frac{1}{0{,}1s+1}$) kompensiert die überschwingtreibende Reglernullstelle ($-10\,\text{s}^{-1}$), wobei eine moderate Verstärkung ($K \approx 0{,}07\dots 0{,}13$) gewählt werden muss, um kritische Stromflankenwechsel, negative Bremsströme und Getriebeverschleiß zu vermeiden.
 \end{tcolorbox}
 
 \clearpage

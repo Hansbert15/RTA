@@ -1,75 +1,54 @@
 /*
  * Versuch V4: Zeitdiskreter PIDT1-Regler (Tustin, TA = 2 ms)
- * Parameter (Kap. 1.2): K = 0.07, TN = 0.132, TV = 0.024, T = 0.001
- *
- * Zerlegt in P-, I- und DT1-Teilregler fuer:
- *   - Einfaches Umschalten P <-> PIDT1
- *   - Skalierung des I-Anteils
- *   - Anti-Windup (Clamping von u_I)
- *   - Optionales PT1-Fuehrungsgroessenfilter (1 / (0.1*s + 1))
+ * Parameter: K = 0.07, TN = 0.132, TV = 0.024, T = 0.001
+ * Einfacher Aufbau wie in der Kurzanleitung (xe / xealt1, xa / xaalt1)
  */
 
-#define U_MIN      (-1.0f)   /* ggf. im Labor-Template an PWM-Skala anpassen (z.B. -100.0f) */
-#define U_MAX      ( 1.0f)
-#define I_SCALE    (1000.0f) /* interne Skalierung des I-Anteils gegen Ausloeschung */
+// Alte Werte (bleiben zwischen den Abtastschritten erhalten)
+float xealt1   = 0;
+float xa_Ialt1 = 0;
 
-/* Tustin-Koeffizienten fuer TA = 0.002 s */
-#define KP_VAL     (0.07f)
-#define KI_TUSTIN  (0.000530303f) /* K * TA / (2 * TN) = 0.07*0.002 / (2*0.132) */
-#define KD_TUSTIN  (0.84f)        /* 2*K*TV / (2*T + TA) = 0.00336 / 0.004; (TA-2T)=0 */
+// Alte Werte fuer optionales PT1-Fuehrungsgroessenfilter (Kap. 2.7)
+float walt1  = 0;
+float wfalt1 = 0;
 
-/* PT1-Fuehrungsgroessenfilter F_F(s) = 1 / (0.1*s + 1), TA = 0.002 s */
-#define FF_A1      (0.980198f)    /* (2*TF - TA) / (2*TF + TA) = 198 / 202 */
-#define FF_B0      (0.009901f)    /* TA / (2*TF + TA)          =   2 / 202 */
+float pidt1_regler(float w, float y)
+{
+    float wf, xe;
+    float xa_P, xa_I, xa_DT1, xa;
 
-/* Statische Zustaende (bleiben zwischen Abtastschritten erhalten) */
-static float e_alt        = 0.0f;
-static float u_I_scaled   = 0.0f;
-static float w_alt        = 0.0f;
-static float w_filt_alt   = 0.0f;
+    // --- Optional: PT1-Fuehrungsgroessenfilter 1 / (0.1*s + 1) ---
+    // Ohne Filter einfach: wf = w;
+    wf = 0.980198 * wfalt1 + 0.009901 * (w + walt1);
+    walt1  = w;
+    wfalt1 = wf;
 
-static float clampf(float val, float min_val, float max_val) {
-    if (val > max_val) return max_val;
-    if (val < min_val) return min_val;
-    return val;
-}
+    // Eingang des Reglers (Regelabweichung)
+    xe = wf - y;
 
-/* Optional: PT1-Fuehrungsgroessenfilter (Kap. 2.7) */
-float pt1_vorfilter(float w) {
-    float w_filt = FF_A1 * w_filt_alt + FF_B0 * (w + w_alt);
-    w_alt      = w;
-    w_filt_alt = w_filt;
-    return w_filt;
-}
+    // 1. P-Anteil
+    xa_P = 0.07 * xe;
 
-/*
- * Hauptfunktion des PIDT1-Reglers (zyklisch alle TA = 2 ms aufrufen)
- * Eingang:  w (Sollwinkel in Grad), y (Istwinkel in Grad)
- * Flags:    use_vorfilter (0/1), use_anti_windup (0/1)
- * Ausgang:  Stellgroesse u (begrenzt auf [U_MIN, U_MAX])
- */
-float pidt1_regler(float w, float y, int use_vorfilter, int use_anti_windup) {
-    float w_eff = use_vorfilter ? pt1_vorfilter(w) : w;
-    float e     = w_eff - y;
+    // 2. I-Anteil (mal 1000 skaliert gegen Ausloeschung kleiner Werte)
+    xa_I = xa_Ialt1 + 0.5303 * (xe + xealt1);
 
-    /* 1. P-Anteil */
-    float u_P = KP_VAL * e;
+    // Anti-Windup: I-Anteil begrenzen (entspricht +-1.0 vor Skalierung)
+    if (xa_I >  1000.0) xa_I =  1000.0;
+    if (xa_I < -1000.0) xa_I = -1000.0;
 
-    /* 2. I-Anteil (skaliert gegen Ausloeschung kleiner Werte) */
-    u_I_scaled += (KI_TUSTIN * I_SCALE) * (e + e_alt);
+    // 3. DT1-Anteil (vereinfacht sich exakt wegen TA = 2*T)
+    xa_DT1 = 0.84 * (xe - xealt1);
 
-    if (use_anti_windup) {
-        u_I_scaled = clampf(u_I_scaled, U_MIN * I_SCALE, U_MAX * I_SCALE);
-    }
-    float u_I = u_I_scaled / I_SCALE;
+    // Alte Werte fuer den naechsten Abtastschritt sichern
+    xealt1   = xe;
+    xa_Ialt1 = xa_I;
 
-    /* 3. DT1-Anteil (vereinfacht sich exakt wegen TA == 2*T) */
-    float u_DT1 = KD_TUSTIN * (e - e_alt);
+    // Teilregler aufsummieren (I-Anteil wieder durch 1000 teilen)
+    xa = xa_P + (xa_I / 1000.0) + xa_DT1;
 
-    /* Alten Fehler fuer naechsten Schritt sichern */
-    e_alt = e;
+    // Stellgroessenbegrenzung (+-100% PWM -> ggf. an Labor-Skala anpassen)
+    if (xa >  1.0) xa =  1.0;
+    if (xa < -1.0) xa = -1.0;
 
-    /* Summe der Teilregler + Stellgroessenbegrenzung */
-    float u = u_P + u_I + u_DT1;
-    return clampf(u, U_MIN, U_MAX);
+    return xa;
 }

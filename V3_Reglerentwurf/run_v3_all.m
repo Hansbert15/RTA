@@ -45,8 +45,6 @@ F12345 = F1234 * F5;
 
 % --- P-Regler WOK ---
 Fo_P = 1 * F12345;
-k_p_vec = [linspace(0, 0.1, 2000), linspace(0.1, 5, 1500), linspace(5, 100, 1000)];
-[r_P, ~] = rlocus(Fo_P, k_p_vec);
 poles_open = pole(Fo_P);
 
 p_deriv = [1.44e-8, 1.6e-5, 3.6e-4];
@@ -54,6 +52,15 @@ s_branch_roots = roots(p_deriv);
 s_P_branch = max(s_branch_roots); % -22.975 s^-1
 Z_gain = 0.4 * 0.03 * 0.05 * (180/pi);
 K_P_opt = - (4.8e-9 * s_P_branch^3 + 8e-6 * s_P_branch^2 + 3.6e-4 * s_P_branch) / Z_gain;
+
+% Sehr feines k-Gitter direkt um den Verzweigungspunkt K_P_opt fuer exakte Symmetrie
+dk_fine = logspace(-9, -2, 350);
+k_p_vec = unique(sort([ ...
+    linspace(0, K_P_opt, 1200), ...
+    K_P_opt - dk_fine, K_P_opt, K_P_opt + dk_fine, ...
+    linspace(K_P_opt, 5, 1500), linspace(5, 100, 1000)]));
+k_p_vec = k_p_vec(k_p_vec >= 0);
+[r_P, ~] = rlocus(Fo_P, k_p_vec);
 
 % Plot 1: WOK P-Regler (Gesamt + Zoom)
 fig1 = figure('Position', [100, 100, 1150, 440], 'Color', 'w');
@@ -106,7 +113,16 @@ n_R = [(T*TN), TN, 0];
 F_R_PIDT1 = tf(z_R, n_R);
 Fo_PID = F_R_PIDT1 * F12345;
 
-k_pid_vec = [linspace(0, 0.02, 1000), linspace(0.02, 0.2, 3000), linspace(0.2, 5, 1000), linspace(5, 250, 1000)];
+% Adaptives + um K_opt = 0.0695 hochaufgeloestes k-Gitter fuer exakte Symmetrie
+[~, k_auto_pid] = rlocus(Fo_PID);
+K_pid_opt = 0.069546; % exakter Verzweigungspunkt bei s = -16.4 s^-1
+dk_pid = logspace(-9, -2, 400);
+k_pid_vec = unique(sort([ ...
+    k_auto_pid(:).', ...
+    linspace(0, 0.069, 800), ...
+    K_pid_opt - dk_pid, K_pid_opt, K_pid_opt + dk_pid, ...
+    linspace(0.07, 0.25, 1000), linspace(0.25, 5, 800), linspace(5, 250, 800)]));
+k_pid_vec = k_pid_vec(k_pid_vec >= 0 & isfinite(k_pid_vec));
 [r_PID, ~] = rlocus(Fo_PID, k_pid_vec);
 poles_pid_open = pole(Fo_PID);
 zeros_pid_open = zero(Fo_PID);

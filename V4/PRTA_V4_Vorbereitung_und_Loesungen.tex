@@ -1,0 +1,284 @@
+\documentclass[a4paper,10.5pt]{scrartcl}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[ngerman]{babel}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{scrlayer-scrpage}
+
+\geometry{
+    a4paper,
+    top=16mm,
+    bottom=16mm,
+    left=15mm,
+    right=15mm,
+    headheight=14pt,
+    headsep=4mm,
+    footskip=8mm
+}
+
+\definecolor{primaryBlue}{RGB}{0, 75, 135}
+\definecolor{lightgray}{RGB}{246, 248, 251}
+\definecolor{codeGreen}{RGB}{20, 120, 40}
+\definecolor{codeGray}{RGB}{100, 100, 100}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primaryBlue,
+    urlcolor=primaryBlue,
+    pdftitle={PRTA Versuch V4: Vorbereitung, Algorithmen und Lösungen}
+}
+
+\tcbset{
+    enhanced,
+    colback=lightgray,
+    colframe=primaryBlue!40,
+    boxrule=0.6pt,
+    arc=1.5mm,
+    left=3mm, right=3mm, top=2mm, bottom=2mm
+}
+
+\lstdefinestyle{cstyle}{
+    language=C,
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{lightgray},
+    frame=single,
+    rulecolor=\color{primaryBlue!35},
+    keywordstyle=\color{primaryBlue}\bfseries,
+    commentstyle=\color{codeGreen},
+    stringstyle=\color{codeGray},
+    numbers=none,
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=4,
+    aboveskip=4pt,
+    belowskip=4pt,
+    literate={ä}{{\"a}}1 {ö}{{\"o}}1 {ü}{{\"u}}1 {Ä}{{\"A}}1 {Ö}{{\"O}}1 {Ü}{{\"U}}1 {ß}{{\ss}}1
+}
+
+\lstdefinestyle{matlabstyle}{
+    language=Matlab,
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{lightgray},
+    frame=single,
+    rulecolor=\color{primaryBlue!35},
+    keywordstyle=\color{primaryBlue}\bfseries,
+    commentstyle=\color{codeGreen},
+    numbers=none,
+    breaklines=true,
+    aboveskip=4pt,
+    belowskip=4pt
+}
+
+\clearpairofpagestyles
+\ihead{\textsf{\small PRTA $\cdot$ Versuch V4: DK-Regler auf Mikrocontroller}}
+\ohead{\textsf{\small Vorbereitung \& Lösungen}}
+\cfoot{\textsf{\small Seite \thepage}}
+\pagestyle{scrheadings}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+
+\addtokomafont{section}{\color{primaryBlue}\large}
+\addtokomafont{subsection}{\color{primaryBlue}\normalsize}
+
+\begin{document}
+
+\begin{center}
+    {\Large\bfseries\color{primaryBlue} Versuch V4: DK-Regler auf Mikrocontroller}\\[1mm]
+    {\normalsize Vorbereitung, zeitdiskrete Algorithmen, C-Code \& Antworten zu allen Fragen}
+\end{center}
+\vspace{1mm}
+
+% ==============================================================================
+\section{Gegebene Parameter (Kap.~1.2)}
+% ==============================================================================
+\begin{tcolorbox}
+\textbf{Kontinuierlicher $\text{PIDT}_1$-Regler (für alle Gruppen):}
+$K = 0{,}07$, \quad $T_N = 0{,}132\,\text{s}$, \quad $T_V = 0{,}024\,\text{s}$, \quad $T = 0{,}001\,\text{s}$\\[2pt]
+\textbf{Abtastzeit:} $T_A = 2\,\text{ms} = 0{,}002\,\text{s}$ \qquad
+\textbf{Tustin-Transformation:} $s \mathrel{\widehat{=}} \dfrac{2}{T_A}\cdot\dfrac{z-1}{z+1} = 1000\cdot\dfrac{z-1}{z+1}$
+\end{tcolorbox}
+
+% ==============================================================================
+\section{Zeitdiskrete Algorithmen (Kap.~1.3 -- Zerlegung in P, I, DT1)}
+% ==============================================================================
+\textbf{Warum Zerlegung in P, I und DT1?}
+(1) Einfaches Umschalten zwischen P- und $\text{PIDT}_1$-Regler,
+(2) separate \textbf{Skalierung des I-Anteils} gegen Auslöschung kleiner Werte,
+(3) sauberes \textbf{Anti-Windup} durch direkte Begrenzung von $u_I$ ohne P-/D-Verfälschung.
+
+\begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{P-Anteil:}
+    \[
+        F_P(s) = K = 0{,}07 \;\Longrightarrow\; \mathbf{u_{P,k} = 0{,}07 \cdot e_k}
+    \]
+    \item \textbf{I-Anteil:}
+    \[
+        F_I(s) = \frac{K}{T_N s} \xrightarrow{\text{Tustin}} F_I(z) = \frac{K T_A}{2 T_N}\cdot\frac{1+z^{-1}}{1-z^{-1}} = 0{,}0005303\cdot\frac{1+z^{-1}}{1-z^{-1}}
+    \]
+    \[
+        \mathbf{u_{I,k} = u_{I,k-1} + 0{,}0005303 \cdot (e_k + e_{k-1})}
+    \]
+    \item \textbf{DT1-Anteil:} Wegen $T = 0{,}001\,\text{s}$ und $T_A = 0{,}002\,\text{s}$ gilt $\mathbf{T_A - 2T = 0}$ -- der rekursive Term $u_{DT1,k-1}$ fällt exakt weg!
+    \[
+        F_{DT1}(s) = \frac{K T_V s}{T s + 1} \xrightarrow{\text{Tustin}} F_{DT1}(z) = \frac{2 K T_V (z-1)}{(2T+T_A)z + (T_A-2T)} = \frac{0{,}00336}{0{,}004}(1-z^{-1}) = 0{,}84\,(1-z^{-1})
+    \]
+    \[
+        \mathbf{u_{DT1,k} = 0{,}84 \cdot (e_k - e_{k-1})}
+    \]
+    \item \textbf{Gesamtausgang:} $\mathbf{u_k = u_{P,k} + u_{I,k} + u_{DT1,k}}$ (begrenzt auf $[-1, +1]$ bzw.\ $\pm 100\,\%$ PWM).
+    \item \textbf{Optional: $\text{PT}_1$-Führungsgrößenfilter (Kap.~2.7, aus V3: $F_F(s) = \frac{1}{0{,}1s + 1}$):}
+    \[
+        F_F(z) = \frac{0{,}002(1+z^{-1})}{0{,}202 - 0{,}198 z^{-1}} \;\Longrightarrow\; \mathbf{w_{f,k} = 0{,}980198 \cdot w_{f,k-1} + 0{,}009901 \cdot (w_k + w_{k-1})}
+    \]
+\end{itemize}
+
+\textbf{MATLAB-Kontrolle (\texttt{c2d}):}
+\begin{lstlisting}[style=matlabstyle]
+K = 0.07; TN = 0.132; TV = 0.024; T = 0.001; TA = 0.002;
+FP_d   = c2d(tf(K, 1), TA, 'tustin');
+FI_d   = c2d(tf(K, [TN 0]), TA, 'tustin');
+FDT1_d = c2d(tf([K*TV 0], [T 1]), TA, 'tustin');
+FF_d   = c2d(tf(1, [0.1 1]), TA, 'tustin');
+\end{lstlisting}
+
+\clearpage
+
+% ==============================================================================
+\section{C-Funktion für \texttt{main.c} (\texttt{pidt1\_regler.c})}
+% ==============================================================================
+\begin{lstlisting}[style=cstyle,basicstyle=\ttfamily\scriptsize]
+// Alte Werte (bleiben zwischen den Abtastschritten erhalten)
+float xealt1   = 0;
+float xa_Ialt1 = 0;
+
+// Alte Werte fuer optionales PT1-Fuehrungsgroessenfilter (Kap. 2.7)
+float walt1  = 0;
+float wfalt1 = 0;
+
+float pidt1_regler(float w, float y)
+{
+    float wf, xe;
+    float xa_P, xa_I, xa_DT1, xa;
+
+    // --- Optional: PT1-Fuehrungsgroessenfilter 1 / (0.1*s + 1) ---
+    // Ohne Filter einfach: wf = w;
+    wf = 0.980198 * wfalt1 + 0.009901 * (w + walt1);
+    walt1  = w;
+    wfalt1 = wf;
+
+    // Eingang des Reglers (Regelabweichung)
+    xe = wf - y;
+
+    // 1. P-Anteil
+    xa_P = 0.07 * xe;
+
+    // 2. I-Anteil (mal 1000 skaliert gegen Ausloeschung kleiner Werte)
+    xa_I = xa_Ialt1 + 0.5303 * (xe + xealt1);
+
+    // Anti-Windup: I-Anteil begrenzen (entspricht +-1.0 vor Skalierung)
+    if (xa_I >  1000.0) xa_I =  1000.0;
+    if (xa_I < -1000.0) xa_I = -1000.0;
+
+    // 3. DT1-Anteil (vereinfacht sich exakt wegen TA = 2*T)
+    xa_DT1 = 0.84 * (xe - xealt1);
+
+    // Alte Werte fuer den naechsten Abtastschritt sichern
+    xealt1   = xe;
+    xa_Ialt1 = xa_I;
+
+    // Teilregler aufsummieren (I-Anteil wieder durch 1000 teilen)
+    xa = xa_P + (xa_I / 1000.0) + xa_DT1;
+
+    // Stellgroessenbegrenzung (+-100% PWM -> ggf. an Labor-Skala anpassen)
+    if (xa >  1.0) xa =  1.0;
+    if (xa < -1.0) xa = -1.0;
+
+    return xa;
+}
+\end{lstlisting}
+
+% ==============================================================================
+\section{Antworten zu den Laborfragen (Kap.~2.5 -- 2.7 \& Kap.~3)}
+% ==============================================================================
+\subsection*{Kap.~2.5: P-Regler}
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{$K_P = 0{,}01$ (aperiodisch):} Große bleibende Regelabweichung, Klappe bleibt weit vor dem Sollwert stehen (wie in V3-Simulation). \textbf{Ursache:} Notlauffeder und Haft-/Gleitreibung wirken vor dem Streckenintegrator; bei kleinem $e$ reicht $u = K_P \cdot e$ nicht zum Weiterdrehen.
+    \item \textbf{Erhöhung von $K_P$:} Bleibender Fehler sinkt, aber Klappe schwingt stark über bzw.\ brummt (Grenzzyklus/Instabilität). \textbf{Ursache:} Pole wandern in die komplexe Ebene ($D \ll 1$), verstärkt durch Abtasttotzeit ($T_A$), Quantisierung und Stellgrößenbegrenzung.
+\end{itemize}
+
+\subsection*{Kap.~2.6: $\text{PIDT}_1$-Regler}
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Genauigkeit \& Ursache:} Ohne Skalierung kann der I-Anteil bei kleinem Fehler „einfrieren“ (bleibender Restfehler). \textbf{Ursache:} Der I-Faktor $0{,}0005303$ ist sehr klein; bei Festkomma-/Integer-Rechnung oder geringer Auflösung wird das Inkrement auf $0$ abgeschnitten (\emph{Auslöschen von Werten}), zusätzlich wirken Haftreibung und ADC-Quantisierung.
+    \item \textbf{Motor abgesteckt / blockiert:} Stellgröße läuft in den Anschlag; nach Wiederanstecken massives Überschwingen bzw.\ stark verzögerte Reaktion. \textbf{Ursache:} \textbf{Integrator-Windup} -- der I-Anteil summiert die Regelabweichung unbegrenzt auf und muss erst wieder abgebaut werden.
+    \item \textbf{Überschwingen \& Ursache:} Starkes Überschwingen bei Sollwertsprüngen. \textbf{Ursache:} Die langsame Reglernullstelle $s_{N1} = -10\,\text{s}^{-1}$ wirkt im Führungspfad differenzierend (wie ein PD-Glied) + Windup-Effekt.
+\end{itemize}
+
+\subsection*{Kap.~2.7: Optimierungen}
+\begin{enumerate}\setlength{\itemsep}{1pt}
+    \item \textbf{Skalierung des I-Anteils:} Intern z.B.\ mit Faktor $1000$ rechnen und erst bei der Addition zu $u$ zurückskalieren, damit kleine Inkremente nicht ausgelöscht werden.
+    \item \textbf{Anti-Windup:} I-Anteil $u_I$ direkt begrenzen (Clamping auf $[u_{\min}, u_{\max}]$) oder Integration in Sättigung stoppen.
+    \item \textbf{Führungsgrößenfilter:} Zeitdiskretes $\text{PT}_1$-Filter $\frac{1}{0{,}1s + 1}$ vor dem Regler kompensiert $s_{N1} = -10\,\text{s}^{-1}$ und beseitigt das Überschwingen.
+\end{enumerate}
+
+\vspace{2mm}
+% ==============================================================================
+\section{Antworten zu den Testfragen (Kap.~4)}
+% ==============================================================================
+\begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Vorbereitung zu Hause (Kap.~1.3):} Zerlegung des $\text{PIDT}_1$-Reglers in P-, I- und DT1-Teilregler nach Tustin ($T_A = 2\,\text{ms}$) und C-Funktion -- siehe Abschnitt~2 und~3.
+
+    \item \textbf{Wie lautet die Tustinsche Formel?}
+    \[
+        s \mathrel{\widehat{=}} \frac{2}{T_A} \cdot \frac{z - 1}{z + 1}
+    \]
+    \emph{(Entsteht durch Abbruch der Reihenentwicklung von $s = \frac{1}{T_A}\ln z$ nach dem ersten Glied.)}
+
+    \item \textbf{Zeitdiskrete Darstellung von $F(s) = \dfrac{3}{5s + 1}$ mit Tustin und $T_A = 0{,}2$:} \\[2pt]
+    Mit $\frac{2}{T_A} = \frac{2}{0{,}2} = 10$ gilt $s = 10\frac{z-1}{z+1}$:
+    \[
+        F(z) = \frac{3}{5 \cdot 10\dfrac{z-1}{z+1} + 1} = \frac{3(z+1)}{50(z-1) + (z+1)} = \frac{3z + 3}{51z - 49} = \mathbf{\frac{3 + 3z^{-1}}{51 - 49z^{-1}}}
+    \]
+
+    \item \textbf{Rechenalgorithmus und Hochsprachenprogramm (C) für $F(z) = \dfrac{3 + 3z^{-1}}{51 - 49z^{-1}}$:}
+    \[
+        X_a(z)\cdot(51 - 49z^{-1}) = X_e(z)\cdot(3 + 3z^{-1}) \;\Longrightarrow\; 51\,x_{a,k} - 49\,x_{a,k-1} = 3\,x_{e,k} + 3\,x_{e,k-1}
+    \]
+    \[
+        \mathbf{x_{a,k} = \frac{3}{51}x_{e,k} + \frac{3}{51}x_{e,k-1} + \frac{49}{51}x_{a,k-1} \approx 0{,}05882\,x_{e,k} + 0{,}05882\,x_{e,k-1} + 0{,}96078\,x_{a,k-1}}
+    \]
+\begin{lstlisting}[style=cstyle,basicstyle=\ttfamily\scriptsize]
+float xe = 0, xealt1 = 0;
+float xa = 0, xaalt1 = 0;
+
+while (1) {
+    wait_timerinterrupt();                         // festes Zeitraster TA = 0.2 s
+    xaalt1 = xa;                                   // alte Werte sichern
+    xealt1 = xe;
+    input(xe);                                     // aktuellen Eingang lesen
+    xa = 0.05882 * xe + 0.05882 * xealt1 + 0.96078 * xaalt1;
+    output(xa);                                    // Ausgang ausgeben
+}
+\end{lstlisting}
+\end{enumerate}
+
+\vspace{4mm}
+\begin{tcolorbox}[title={\textbf{Kurz-Checkliste im Labor (CodeBlocks / TivaDK)}}, coltitle=white, colbacktitle=primaryBlue]
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Wichtig:} Nie auf USB-Stick arbeiten und nie „Save file as\dots“ in CodeBlocks benutzen (nur Windows-Explorer)!
+    \item \textbf{Projekt:} \texttt{\small Desktop\textbackslash Versuch Drosselklappe\textbackslash V4\_tivaDK-tmp\textbackslash tivaDK.cbp} $\to$ \texttt{\small Sources\textbackslash main.c}
+    \item \textbf{Kompilieren:} Save $\to$ \texttt{\small Tools -> tivaDK make clean} $\to$ \texttt{\small Tools -> tivaDK make all} (Status \texttt{\small 0})
+    \item \textbf{Flashen:} CoolTerm vorher trennen! $\to$ \texttt{Tools -> tivaDK LMFlash} $\to$ 12\,V anstecken $\to$ \textbf{RESET} drücken
+    \item \textbf{Monitor:} \texttt{Tools -> tivaDK CoolTerm} $\to$ höchsten COM-Port wählen $\to$ \texttt{Connect}
+\end{itemize}
+\end{tcolorbox}
+
+\end{document}
